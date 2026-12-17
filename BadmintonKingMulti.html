@@ -1,0 +1,2011 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>棒人間バドミントン</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 効果音生成用のTone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            touch-action: none; /* スマホでのスクロールやズームを防止 */
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            background-color: #1e293b;
+            height: 100dvh; /* モバイルブラウザのアドレスバー考慮 */
+        }
+        canvas {
+            display: block;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        .game-btn {
+            transition: all 0.1s ease;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+        }
+        .game-btn:active, .game-btn.active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen flex flex-col items-center justify-between p-2 sm:p-3 text-white overflow-hidden">
+
+    <!-- ヘッダー＆スコアボード -->
+    <header class="w-full max-w-4xl shrink-0 flex items-center justify-between bg-slate-800/90 backdrop-blur border border-slate-700 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl shadow-lg z-10">
+        <div class="flex items-center space-x-2">
+            <span class="text-lg sm:text-2xl">🏸</span>
+            <h1 class="text-sm sm:text-xl font-black tracking-wider text-sky-400">棒人間バドミントン</h1>
+        </div>
+        
+        <!-- スコア表示（試合モード・対人戦モード用） -->
+        <div id="match-scoreboard" class="flex items-center space-x-4 sm:space-x-8 bg-slate-900 px-4 sm:px-6 py-0.5 sm:py-1 rounded-xl border border-slate-700">
+            <div class="text-center">
+                <div id="player-name-match" class="text-[10px] sm:text-xs text-sky-400 font-bold">YOU</div>
+                <div id="player-score" class="text-xl sm:text-3xl font-black text-white leading-tight">0</div>
+            </div>
+            <div class="text-slate-500 font-black text-base sm:text-lg">-</div>
+            <div class="text-center">
+                <div id="cpu-name-match" class="text-[10px] sm:text-xs text-rose-400 font-bold">CPU</div>
+                <div id="cpu-score" class="text-xl sm:text-3xl font-black text-white leading-tight">0</div>
+            </div>
+            <!-- ラリーカウンター -->
+            <div class="border-l border-slate-700 pl-3 sm:pl-4 text-center">
+                <div class="text-[9px] sm:text-[10px] text-amber-400 font-bold">RALLY</div>
+                <div id="rally-count" class="text-base sm:text-xl font-black text-amber-300 leading-tight">0</div>
+            </div>
+        </div>
+
+        <!-- スコア表示（ラリーモード用） -->
+        <div id="rally-scoreboard" class="hidden flex items-center space-x-4 sm:space-x-7 bg-slate-900 px-4 sm:px-6 py-0.5 sm:py-1 rounded-xl border border-emerald-500/40">
+            <div class="text-center">
+                <div class="text-[10px] sm:text-xs text-emerald-400 font-bold">RALLY COUNT</div>
+                <div id="rally-mode-count" class="text-xl sm:text-3xl font-black text-white leading-tight">0</div>
+            </div>
+            <div class="border-l border-slate-700 pl-3 sm:pl-5 text-center">
+                <div class="text-[10px] sm:text-xs text-amber-400 font-bold">BEST</div>
+                <div id="rally-best-score" class="text-base sm:text-xl font-black text-amber-300 leading-tight">0</div>
+            </div>
+            <div class="border-l border-slate-700 pl-3 sm:pl-5 text-center">
+                <div class="text-[9px] sm:text-[10px] text-slate-400 font-bold">PARTNER</div>
+                <div id="cpu-name-rally" class="text-xs sm:text-sm font-black text-rose-400 leading-tight">---</div>
+            </div>
+        </div>
+
+        <!-- 音声ミュート＆リセットボタン -->
+        <div class="flex items-center space-x-1.5 sm:space-x-2">
+            <button id="sound-btn" class="p-1.5 sm:p-2 bg-slate-700 hover:bg-slate-600 rounded-xl text-sm sm:text-base transition" title="音声切替">
+                🔊
+            </button>
+            <button id="reset-btn" class="px-2.5 sm:px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-xl text-xs sm:text-sm font-bold transition">
+                リセット
+            </button>
+        </div>
+    </header>
+
+    <!-- メインゲームキャンバスコンテナ -->
+    <main class="relative w-full max-w-4xl flex-1 min-h-0 my-1.5 sm:my-2 flex items-center justify-center overflow-hidden">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- スタート / リザルト オーバーレイ -->
+        <div id="overlay" class="absolute inset-0 bg-slate-900/85 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center p-4 sm:p-6 text-center z-20 transition-opacity duration-300 overflow-y-auto">
+            <div id="overlay-badge" class="px-3 py-0.5 sm:py-1 bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded-full text-xs font-bold mb-1.5 sm:mb-2">
+                7点先取マッチ！
+            </div>
+            <h2 id="overlay-title" class="text-2xl sm:text-5xl font-black mb-2 sm:mb-3 bg-gradient-to-r from-sky-400 to-emerald-400 bg-clip-text text-transparent">
+                STICKMAN BADMINTON
+            </h2>
+            <p id="overlay-desc" class="text-slate-300 text-xs sm:text-sm max-w-md mb-3 sm:mb-4 leading-relaxed">
+                【操作】移動・ジャンプ・スイングで白熱のラリー！<br>
+                <span class="text-sky-300 font-bold">前(→)＋打つ：ドロップ</span> ／ <span class="text-emerald-300 font-bold">後(←)＋打つ：ハイクリア</span><br>
+                <span class="text-amber-400 font-bold">ジャンプ中のスイングで必殺スマッシュ炸裂！</span>
+            </p>
+
+            <!-- ゲームモード選択（3択：試合モード / ラリーモード / 対人戦 (2P)） -->
+            <div class="flex flex-wrap justify-center gap-1.5 sm:space-x-2 mb-3 sm:mb-4 bg-slate-800/90 p-1 rounded-2xl border border-slate-700" id="mode-selector">
+                <button data-mode="match" class="mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black bg-sky-600 text-white shadow transition">試合モード</button>
+                <button data-mode="rally" class="mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black text-slate-300 hover:text-white transition">ラリーモード</button>
+                <button data-mode="pvp" class="mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black text-slate-300 hover:text-white transition">対人戦 (2P)</button>
+            </div>
+            
+            <!-- 難易度選択（試合モード時のみ表示） -->
+            <div class="flex space-x-2 mb-3 sm:mb-4" id="difficulty-selector">
+                <button data-diff="easy" class="diff-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">よわい</button>
+                <button data-diff="normal" class="diff-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 text-white ring-2 ring-sky-400 transition">ふつう</button>
+                <button data-diff="hard" class="diff-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">つよい</button>
+            </div>
+
+            <!-- プレイヤーカラー選択（1P） -->
+            <div class="flex items-center space-x-2.5 mb-2.5 sm:mb-3 bg-slate-800/80 px-3.5 py-1.5 rounded-2xl border border-slate-700" id="skin-selector">
+                <span id="p1-color-label" class="text-[11px] sm:text-xs font-bold text-slate-300">マイカラー:</span>
+                <button data-skin="orange" class="skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#fb923c] ring-2 ring-white scale-110 transition" title="サンセットオレンジ"></button>
+                <button data-skin="blue" class="skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#38bdf8] opacity-75 hover:opacity-100 transition" title="スカイブルー"></button>
+                <button data-skin="pink" class="skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#f472b6] opacity-75 hover:opacity-100 transition" title="ネオンピンク"></button>
+                <button data-skin="purple" class="skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#c084fc] opacity-75 hover:opacity-100 transition" title="ロイヤルパープル"></button>
+                <button data-skin="lime" class="skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#a3e635] opacity-75 hover:opacity-100 transition" title="ライムグリーン"></button>
+                <button data-skin="white" class="skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#f8fafc] opacity-75 hover:opacity-100 transition" title="ピュアホワイト"></button>
+            </div>
+
+            <!-- 2Pカラー選択（対人戦モード時のみ表示） -->
+            <div class="hidden flex items-center space-x-2.5 mb-3 sm:mb-4 bg-slate-800/80 px-3.5 py-1.5 rounded-2xl border border-rose-500/40" id="p2-skin-selector">
+                <span class="text-[11px] sm:text-xs font-bold text-rose-300">2Pカラー:</span>
+                <button data-p2-skin="orange" class="p2-skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#fb923c] opacity-75 hover:opacity-100 transition" title="サンセットオレンジ"></button>
+                <button data-p2-skin="blue" class="p2-skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#38bdf8] ring-2 ring-white scale-110 transition" title="スカイブルー"></button>
+                <button data-p2-skin="pink" class="p2-skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#f472b6] opacity-75 hover:opacity-100 transition" title="ネオンピンク"></button>
+                <button data-p2-skin="purple" class="p2-skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#c084fc] opacity-75 hover:opacity-100 transition" title="ロイヤルパープル"></button>
+                <button data-p2-skin="lime" class="p2-skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#a3e635] opacity-75 hover:opacity-100 transition" title="ライムグリーン"></button>
+                <button data-p2-skin="white" class="p2-skin-btn w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#f8fafc] opacity-75 hover:opacity-100 transition" title="ピュアホワイト"></button>
+            </div>
+
+            <!-- ラリーモード説明（ラリーモード時のみ表示） -->
+            <div id="rally-mode-info" class="hidden mb-3 sm:mb-4 px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm font-bold">
+                歴戦の猛者と何回続くかな！！😍
+            </div>
+
+            <!-- 対戦相手からの試合後コメント吹き出し（リザルト時に表示） -->
+            <div id="cpu-comment-box" class="hidden w-full max-w-md mb-3 sm:mb-4 bg-slate-800/95 border-2 border-slate-600 rounded-2xl px-4 py-2.5 text-left shadow-lg">
+                <div class="flex items-center space-x-2 mb-1">
+                    <span id="cpu-comment-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    <span id="cpu-comment-name" class="text-xs font-black text-emerald-400">CPU</span>
+                    <span class="text-[10px] text-slate-400 font-bold">のコメント</span>
+                </div>
+                <p id="cpu-comment-text" class="text-xs sm:text-sm font-bold text-white leading-snug"></p>
+            </div>
+
+            <!-- ラリーモードランキング表（ラリーモードのリザルト時に表示） -->
+            <div id="rally-ranking-box" class="hidden w-full max-w-xs mb-4 bg-slate-800/95 border border-emerald-500/40 rounded-2xl p-3 text-left shadow-lg">
+                <div class="text-xs font-black text-emerald-400 text-center tracking-wider mb-2">！ RALLY TOP 5 RANKING ！</div>
+                <ol id="rally-ranking-list" class="space-y-1 text-xs sm:text-sm font-bold"></ol>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="start-btn" class="game-btn px-6 sm:px-8 py-3 sm:py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-base sm:text-lg rounded-2xl tracking-wider">
+                    試合開始！
+                </button>
+                <!-- Xでシェアボタン（リザルト時に表示） -->
+                <button id="share-x-btn" class="hidden game-btn px-5 sm:px-6 py-3 sm:py-3.5 bg-black hover:bg-neutral-900 text-white font-black text-sm sm:text-base rounded-2xl border border-slate-600 flex items-center space-x-2">
+                    <span class="text-lg">𝕏</span>
+                    <span>でシェア</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ポイント獲得時のアナウンス表示 -->
+        <div id="point-banner" class="pointer-events-none absolute top-1/4 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-0 transition-all duration-300 scale-50 w-max max-w-[92vw] text-center z-30">
+            <span id="point-text" class="inline-block whitespace-nowrap px-4 sm:px-6 py-1.5 sm:py-2 rounded-2xl font-black text-lg sm:text-4xl shadow-2xl bg-amber-500 text-slate-900 border-4 border-white">
+                POINT!
+            </span>
+        </div>
+    </main>
+
+    <!-- コントローラー（1人用：従来レイアウト） -->
+    <footer id="solo-controls" class="w-full max-w-4xl shrink-0 flex items-center justify-between gap-2 sm:gap-4 pb-1 z-10">
+        <!-- 左側：移動ボタン -->
+        <div class="flex gap-2 sm:gap-3 w-1/2">
+            <button id="btn-left" class="game-btn flex-1 py-3 sm:py-4 bg-slate-700 hover:bg-slate-600 active:bg-sky-600 rounded-2xl flex items-center justify-center border border-slate-600">
+                <svg class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M15 19l-7-7 7-7"></path></svg>
+            </button>
+            <button id="btn-right" class="game-btn flex-1 py-3 sm:py-4 bg-slate-700 hover:bg-slate-600 active:bg-sky-600 rounded-2xl flex items-center justify-center border border-slate-600">
+                <svg class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+        </div>
+
+        <!-- 右側：アクションボタン -->
+        <div class="flex gap-2 sm:gap-3 w-1/2">
+            <button id="btn-jump" class="game-btn flex-1 py-3 sm:py-4 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-400 rounded-2xl font-black text-sm sm:text-lg tracking-wider border border-emerald-400/50">
+                ジャンプ
+            </button>
+            <button id="btn-swing" class="game-btn flex-1 py-3 sm:py-4 bg-amber-500 hover:bg-amber-400 active:bg-amber-300 text-slate-900 rounded-2xl font-black text-sm sm:text-lg tracking-wider border border-amber-300">
+                打つ！
+            </button>
+        </div>
+    </footer>
+
+    <!-- コントローラー（対人戦モード用：P1左半分 / P2右半分に分割） -->
+    <footer id="pvp-controls" class="hidden w-full max-w-4xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 pb-1 z-10">
+        <!-- P1 コントローラー（左半分） -->
+        <div class="flex items-center gap-1 sm:gap-2 w-1/2 bg-slate-800/70 p-1 rounded-2xl border border-sky-500/30">
+            <button id="btn-p1-left" class="game-btn flex-1 py-3 sm:py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-sky-600 rounded-xl font-black text-base sm:text-lg border border-slate-600">◀</button>
+            <button id="btn-p1-right" class="game-btn flex-1 py-3 sm:py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-sky-600 rounded-xl font-black text-base sm:text-lg border border-slate-600">▶</button>
+            <button id="btn-p1-jump" class="game-btn flex-1 py-3 sm:py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-400 rounded-xl font-black text-sm sm:text-base border border-emerald-400/50">跳</button>
+            <button id="btn-p1-swing" class="game-btn flex-1 py-3 sm:py-3.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-300 text-slate-900 rounded-xl font-black text-sm sm:text-base border border-amber-300">打</button>
+        </div>
+
+        <!-- P2 コントローラー（右半分） -->
+        <div class="flex items-center gap-1 sm:gap-2 w-1/2 bg-slate-800/70 p-1 rounded-2xl border border-rose-500/30">
+            <button id="btn-p2-left" class="game-btn flex-1 py-3 sm:py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-rose-600 rounded-xl font-black text-base sm:text-lg border border-slate-600">◀</button>
+            <button id="btn-p2-right" class="game-btn flex-1 py-3 sm:py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-rose-600 rounded-xl font-black text-base sm:text-lg border border-slate-600">▶</button>
+            <button id="btn-p2-jump" class="game-btn flex-1 py-3 sm:py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-400 rounded-xl font-black text-sm sm:text-base border border-emerald-400/50">跳</button>
+            <button id="btn-p2-swing" class="game-btn flex-1 py-3 sm:py-3.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-300 text-slate-900 rounded-xl font-black text-sm sm:text-base border border-amber-300">打</button>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * 棒人間バドミントン - メインゲームロジック（対人戦 2P 対応版）
+         * 論理解像度: 1000 x 560 に固定し、描画時にキャンバスサイズへスケーリングすることで
+         * スマホからPCまで全く同じ物理演算・当たり判定で遊べるように設計しています。
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 論理サイズ（内部計算用）
+        const LOGIC_WIDTH = 1000;
+        const LOGIC_HEIGHT = 560;
+        const GROUND_Y = 490;
+        const NET_X = LOGIC_WIDTH / 2;
+        const NET_HEIGHT = 125;
+        const NET_TOP_Y = GROUND_Y - NET_HEIGHT;
+        const SERVICE_LINE_OFFSET = 135; // ネットからのサービスライン距離
+        const WINNING_SCORE = 7;
+
+        // UI要素
+        const matchScoreboard = document.getElementById('match-scoreboard');
+        const rallyScoreboard = document.getElementById('rally-scoreboard');
+        const playerNameMatchEl = document.getElementById('player-name-match');
+        const playerScoreEl = document.getElementById('player-score');
+        const cpuScoreEl = document.getElementById('cpu-score');
+        const cpuNameMatchEl = document.getElementById('cpu-name-match');
+        const cpuNameRallyEl = document.getElementById('cpu-name-rally');
+        const rallyCountEl = document.getElementById('rally-count');
+        const rallyModeCountEl = document.getElementById('rally-mode-count');
+        const rallyBestScoreEl = document.getElementById('rally-best-score');
+        const rallyRankingBox = document.getElementById('rally-ranking-box');
+        const rallyRankingList = document.getElementById('rally-ranking-list');
+        const cpuCommentBox = document.getElementById('cpu-comment-box');
+        const cpuCommentDot = document.getElementById('cpu-comment-dot');
+        const cpuCommentName = document.getElementById('cpu-comment-name');
+        const cpuCommentText = document.getElementById('cpu-comment-text');
+        const difficultySelector = document.getElementById('difficulty-selector');
+        const p1ColorLabel = document.getElementById('p1-color-label');
+        const p2SkinSelector = document.getElementById('p2-skin-selector');
+        const rallyModeInfo = document.getElementById('rally-mode-info');
+        const overlay = document.getElementById('overlay');
+        const overlayBadge = document.getElementById('overlay-badge');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayDesc = document.getElementById('overlay-desc');
+        const startBtn = document.getElementById('start-btn');
+        const shareXBtn = document.getElementById('share-x-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const soundBtn = document.getElementById('sound-btn');
+        const pointBanner = document.getElementById('point-banner');
+        const pointText = document.getElementById('point-text');
+        const soloControls = document.getElementById('solo-controls');
+        const pvpControls = document.getElementById('pvp-controls');
+
+        // プレイヤースキンカラー定義
+        const PLAYER_SKINS = {
+            orange: { color: '#fb923c', racketColor: '#f97316', bandColor: '#38bdf8' },
+            blue:   { color: '#38bdf8', racketColor: '#0284c7', bandColor: '#fbbf24' },
+            pink:   { color: '#f472b6', racketColor: '#db2777', bandColor: '#ffffff' },
+            purple: { color: '#c084fc', racketColor: '#9333ea', bandColor: '#fde047' },
+            lime:   { color: '#a3e635', racketColor: '#65a30d', bandColor: '#ffffff' },
+            white:  { color: '#f8fafc', racketColor: '#94a3b8', bandColor: '#ef4444' }
+        };
+        let selectedSkinKey = localStorage.getItem('stickman_badminton_skin') || 'orange';
+        if (!PLAYER_SKINS[selectedSkinKey]) selectedSkinKey = 'orange';
+
+        let selectedP2SkinKey = localStorage.getItem('stickman_badminton_p2_skin') || 'blue';
+        if (!PLAYER_SKINS[selectedP2SkinKey]) selectedP2SkinKey = 'blue';
+
+        // ゲーム状態変数
+        let gameState = 'MENU'; // MENU, SERVE, PLAYING, POINT_WAIT, GAMEOVER
+        let gameMode = 'match'; // 'match' | 'rally' | 'pvp'
+        let difficulty = 'normal'; // 'easy' | 'normal' | 'hard'
+        let playerScore = 0;
+        let cpuScore = 0;
+        let rallyCount = 0;
+        let bestRallyScore = parseInt(localStorage.getItem('stickman_badminton_best_rally') || '0', 10);
+        let rallyRankings = [];
+        try {
+            rallyRankings = JSON.parse(localStorage.getItem('stickman_badminton_rally_rankings') || '[]');
+            if (!Array.isArray(rallyRankings)) rallyRankings = [];
+        } catch (e) {
+            rallyRankings = [];
+        }
+        rallyBestScoreEl.textContent = bestRallyScore;
+        let lastShareText = '';
+
+        // 対戦CPUキャラクター定義（ランダム選出：過去にWBFに参戦した歴代スター選手たち）
+        const CPU_ROSTER = [
+            {
+                id: 'mmta',
+                name: 'K.M',
+                color: '#10b981',
+                racketColor: '#047857',
+                hairColor: '#0f172a',
+                bandColor: '#ffffff',
+                heightScale: 0.98,
+                bodyWidth: 5,
+                winComments: ['ネット前の精度がまだまだ甘いね。', 'VARがなかったら救われてなかったね。'],
+                loseComments: ['は？負けたんだけど幸せーー', 'くそっ、今のヘアピンが見切られるとは…最高だぜ～～！'],
+                rallyComments: ['素晴らしいラリーだ。君とならどこまでも続けられそうだよ。']
+            },
+            {
+                id: 'lcwei',
+                name: 'L.C.W',
+                color: '#facc15',
+                racketColor: '#ca8a04',
+                hairColor: '#1e293b',
+                bandColor: '#ef4444',
+                heightScale: 0.97,
+                bodyWidth: 5,
+                winComments: ['スピード勝負なら誰にも負けないさ！', 'ナイスファイト！またいつでも挑戦してこいよ。'],
+                loseComments: ['は？負けたんだけど幸せーー', '全力で戦えて最高だったよ！今夜はうちにおいで！'],
+                rallyComments: ['テンポが抜群だね！このラリー、ずっと続けていたいよ。']
+            },
+            {
+                id: 'vaxe',
+                name: 'V.A',
+                color: '#f43f5e',
+                racketColor: '#be123c',
+                hairColor: '#fde047',
+                bandColor: '#ffffff',
+                heightScale: 1.14,
+                bodyWidth: 5.5,
+                winComments: ['ハハッ！上から叩き込むスマッシュは止められないだろう？', 'いい試合だったね！次はもっと高い打点で打つよ！'],
+                loseComments: ['は？負けたんだけど幸せーー', 'OMG！僕のスマッシュを拾うなんてcrazyだよ！'],
+                rallyComments: ['アメージング！最高のパートナーだね！']
+            },
+            {
+                id: 'ldan',
+                name: 'L.D',
+                color: '#94a3b8',
+                racketColor: '#ef4444',
+                hairColor: '#090d16',
+                bandColor: '#ef4444',
+                heightScale: 1.02,
+                bodyWidth: 5.8,
+                winComments: ['王者への挑戦はまだ少し早かったようだね。', 'すべてのショットが俺の掌の上。また今度L杯においで。'],
+                loseComments: ['は？負けたんだけど幸せーー', 'まさかこの俺から勝利を奪うとは…見事だ！ジョークが出てこない！'],
+                rallyComments: ['悪くないラリーだ。もっと本気を出してもいいんだぞ？']
+            },
+            {
+                id: 'thdyat',
+                name: 'T.H',
+                color: '#38bdf8',
+                racketColor: '#0284c7',
+                hairColor: '#1e293b',
+                bandColor: '#ef4444',
+                heightScale: 0.99,
+                bodyWidth: 5,
+                winComments: ['バックハンドのキレ、見えたかい？', '優雅に勝つのが俺のスタイルさ。'],
+                loseComments: ['は？負けたんだけど幸せーー', '参ったな！君の粘り強さには脱帽だよ！'],
+                rallyComments: ['心地よいリズムのラリーだったね、最高だよ！']
+            },
+            {
+                id: 'knshmt',
+                name: 'K.N',
+                color: '#fb923c',
+                racketColor: '#ea580c',
+                hairColor: '#0f172a',
+                bandColor: '#ffffff',
+                heightScale: 1.01,
+                bodyWidth: 5.2,
+                winComments: ['よっしゃあ！最後まで足を動かし切った勝利だ！', 'ナイスゲーム！また熱い勝負をしよう！'],
+                loseComments: ['は？負けたんだけど幸せーー', 'くそっ、悔しいけどめちゃくちゃ楽しい試合だった！'],
+                rallyComments: ['1本も落とさない気迫、最高に痺れました！']
+            },
+            {
+                id: 'syqi',
+                name: 'S.Y.Q',
+                color: '#f87171',
+                racketColor: '#dc2626',
+                hairColor: '#1e293b',
+                bandColor: '#facc15',
+                heightScale: 1.04,
+                bodyWidth: 5.2,
+                winComments: ['角度のあるスマッシュは防げないだろう？', 'いいウォームアップになったよ、ありがとう。'],
+                loseComments: ['は？負けたんだけど幸せーー', '信じられないレシーブ力だ…完敗だよ！'],
+                rallyComments: ['すごい集中力だね、思わず夢中になったよ！']
+            },
+            {
+                id: 'agntng',
+                name: 'A.G',
+                color: '#e2e8f0',
+                racketColor: '#ef4444',
+                hairColor: '#0f172a',
+                bandColor: '#ef4444',
+                heightScale: 0.94,
+                bodyWidth: 4.8,
+                winComments: ['ネット前のフェイントに引っかかったね！', 'スピードなら誰にも負けないよ！'],
+                loseComments: ['は？負けたんだけど幸せーー', '速い展開についてくるなんてすごいよ！最高に楽しかった！'],
+                rallyComments: ['ノンストップの超高速ラリー、最高だね！']
+            }
+        ];
+        let currentCpuProfile = CPU_ROSTER[0];
+        let server = 'player'; // 'player' or 'cpu'
+        let lastHitter = null; // 二度打ち（ダブルタッチ）判定用 ('player' | 'cpu' | null)
+        let soundEnabled = true;
+        let shakeTime = 0; // スマッシュ時の画面揺れ用
+        let hitStopFrames = 0; // ヒットストップ演出用
+        let smashFlashAlpha = 0; // スマッシュ時の集中線・フラッシュ用
+        let particles = []; // エフェクト用パーティクル
+        let shockwaves = []; // 衝撃波リングエフェクト
+
+        // 入力状態（1P・2P独立管理）
+        const keys = {
+            left: false,
+            right: false,
+            up: false,
+            swing: false
+        };
+        const keysP2 = {
+            left: false,
+            right: false,
+            up: false,
+            swing: false
+        };
+
+        // 効果音システム（Tone.jsを使用、外部音源なし）
+        let synth, noiseSynth;
+        function initAudio() {
+            if (synth) return;
+            try {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                noiseSynth = new Tone.NoiseSynth({
+                    noise: { type: 'white' },
+                    envelope: { attack: 0.005, decay: 0.1, sustain: 0 }
+                }).toDestination();
+            } catch (e) {
+                console.warn('Audio init skipped:', e);
+            }
+        }
+
+        function playHitSound(type) {
+            if (!soundEnabled || !synth) return;
+            if (Tone.context.state !== 'running') Tone.start();
+            try {
+                if (type === 'smash') {
+                    noiseSynth.triggerAttackRelease('16n');
+                    synth.triggerAttackRelease(['C5', 'G5'], '16n');
+                } else if (type === 'drop') {
+                    synth.triggerAttackRelease('E5', '32n');
+                } else if (type === 'clear') {
+                    synth.triggerAttackRelease('A4', '16n');
+                } else {
+                    synth.triggerAttackRelease('G4', '32n');
+                }
+            } catch (e) {}
+        }
+
+        function playPointSound(isPlayerWin) {
+            if (!soundEnabled || !synth) return;
+            if (Tone.context.state !== 'running') Tone.start();
+            try {
+                if (isPlayerWin) {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+                } else {
+                    synth.triggerAttackRelease(['D4', 'A3'], '8n');
+                }
+            } catch (e) {}
+        }
+
+        // 棒人間（プレイヤー＆CPU/P2）クラス
+        class Stickman {
+            constructor(x, isPlayer) {
+                this.startX = x;
+                this.x = x;
+                this.y = GROUND_Y;
+                this.vx = 0;
+                this.vy = 0;
+                this.isPlayer = isPlayer;
+                this.speed = 6.2;
+                this.jumpPower = -12.8;
+                this.gravity = 0.62;
+                this.isGrounded = true;
+
+                // アニメーション用
+                this.walkCycle = 0;
+                this.idleTimer = 0;
+                this.swingTimer = 0;
+                this.swingDuration = 16;
+                this.isSmashing = false;
+                this.emotion = 'normal'; // 'normal' | 'happy' | 'sad' | 'smash'
+                this.emotionTimer = 0;
+
+                // スキン＆キャラクター特性
+                this.profileId = isPlayer ? 'player' : 'mmta';
+                const initSkin = PLAYER_SKINS[selectedSkinKey];
+                this.color = isPlayer ? initSkin.color : '#10b981';
+                this.racketColor = isPlayer ? initSkin.racketColor : '#047857';
+                this.hairColor = '#0f172a';
+                this.bandColor = isPlayer ? initSkin.bandColor : '#ffffff';
+                this.heightScale = 1.0;
+                this.bodyWidth = 5;
+            }
+
+            applyPlayerSkin(skinKey) {
+                const skin = PLAYER_SKINS[skinKey] || PLAYER_SKINS.orange;
+                this.profileId = this.isPlayer ? 'player' : 'p2';
+                this.color = skin.color;
+                this.racketColor = skin.racketColor;
+                this.bandColor = skin.bandColor;
+                this.heightScale = 1.0;
+                this.bodyWidth = 5;
+            }
+
+            applyCpuProfile(profile) {
+                this.profileId = profile.id;
+                this.color = profile.color;
+                this.racketColor = profile.racketColor;
+                this.hairColor = profile.hairColor;
+                this.bandColor = profile.bandColor;
+                this.heightScale = profile.heightScale;
+                this.bodyWidth = profile.bodyWidth;
+            }
+
+            reset() {
+                this.x = this.startX;
+                this.y = GROUND_Y;
+                this.vx = 0;
+                this.vy = 0;
+                this.isGrounded = true;
+                this.swingTimer = 0;
+                this.isSmashing = false;
+                this.emotion = 'normal';
+                this.emotionTimer = 0;
+            }
+
+            setEmotion(type, duration = 60) {
+                this.emotion = type;
+                this.emotionTimer = duration;
+            }
+
+            swing() {
+                if (this.swingTimer <= 0) {
+                    this.swingTimer = this.swingDuration;
+                    // 空中で高い位置ならスマッシュ態勢
+                    this.isSmashing = !this.isGrounded && this.y < GROUND_Y - 25;
+                    if (this.isSmashing) {
+                        this.setEmotion('smash', 25);
+                    }
+                    return true;
+                }
+                return false;
+            }
+
+            jump() {
+                // サーブ待機中はジャンプサーブ禁止のためサーバーのジャンプを無効化
+                if (gameState === 'SERVE') {
+                    if ((this.isPlayer && server === 'player') || (!this.isPlayer && server === 'cpu')) {
+                        return;
+                    }
+                }
+                if (this.isGrounded) {
+                    this.vy = this.jumpPower;
+                    this.isGrounded = false;
+                    // ジャンプ時の砂埃パーティクル
+                    createParticles(this.x, GROUND_Y, '#cbd5e1', 5, 2.5);
+                }
+            }
+
+            update() {
+                // 感情タイマー減算
+                if (this.emotionTimer > 0) {
+                    this.emotionTimer--;
+                    if (this.emotionTimer <= 0) this.emotion = 'normal';
+                }
+
+                // 横移動
+                this.x += this.vx;
+
+                // コート境界制限（ネットを越えない＆サーブ時はサービスラインより後ろに制限）
+                const margin = 35;
+                if (this.isPlayer) {
+                    const maxRight = (gameState === 'SERVE' && server === 'player')
+                        ? (NET_X - SERVICE_LINE_OFFSET)
+                        : (NET_X - 28);
+                    if (this.x < margin) this.x = margin;
+                    if (this.x > maxRight) this.x = maxRight;
+                } else {
+                    const minLeft = (gameState === 'SERVE' && server === 'cpu')
+                        ? (NET_X + SERVICE_LINE_OFFSET)
+                        : (NET_X + 28);
+                    if (this.x < minLeft) this.x = minLeft;
+                    if (this.x > LOGIC_WIDTH - margin) this.x = LOGIC_WIDTH - margin;
+                }
+
+                // 重力とジャンプ
+                const wasInAir = !this.isGrounded;
+                this.vy += this.gravity;
+                this.y += this.vy;
+
+                if (this.y >= GROUND_Y) {
+                    this.y = GROUND_Y;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                    // 着地時の軽い砂埃
+                    if (wasInAir) {
+                        createParticles(this.x, GROUND_Y, '#94a3b8', 4, 2);
+                    }
+                }
+
+                // 歩行アニメーション＆待機呼吸モーション更新
+                if (Math.abs(this.vx) > 0.5 && this.isGrounded) {
+                    this.walkCycle += 0.35;
+                    this.idleTimer = 0;
+                } else {
+                    this.walkCycle = 0;
+                    this.idleTimer += 0.08;
+                }
+
+                // スイングタイマー減算
+                if (this.swingTimer > 0) {
+                    this.swingTimer--;
+                }
+            }
+
+            // ラケットのヒット判定中心座標を取得
+            getRacketHitbox() {
+                const dir = this.isPlayer ? 1 : -1;
+                const scale = this.heightScale || 1.0;
+                return {
+                    x: this.x + dir * (38 * scale),
+                    y: this.y - (55 * scale),
+                    radius: 48 * Math.max(1.0, scale * 0.96)
+                };
+            }
+
+            draw(ctx) {
+                const dir = this.isPlayer ? 1 : -1;
+                const swingProgress = this.swingTimer > 0 ? (1 - this.swingTimer / this.swingDuration) : 0;
+                const scale = this.heightScale || 1.0;
+
+                // 待機中の軽いステップ（屈伸）とジャンプ・スマッシュ時の身体の傾き
+                const breatheOffset = this.isGrounded && Math.abs(this.vx) <= 0.5 ? Math.sin(this.idleTimer * 2) * 2.5 : 0;
+                let bodyLean = (this.vx * 0.025);
+                if (this.swingTimer > 0) {
+                    bodyLean += this.isSmashing
+                        ? dir * Math.sin(swingProgress * Math.PI) * 0.32
+                        : dir * Math.sin(swingProgress * Math.PI) * 0.16;
+                }
+
+                // 足元の影
+                const shadowScale = Math.max(0.4, 1 - (GROUND_Y - this.y) / 250);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.beginPath();
+                ctx.ellipse(this.x, GROUND_Y + 3, 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.scale(scale, scale);
+
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = this.bodyWidth || 5;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // 腰（ヒップ）と肩・頭の座標計算
+                const hipY = -36 + breatheOffset;
+                const shoulderX = Math.sin(bodyLean) * 34;
+                const shoulderY = hipY - Math.cos(bodyLean) * 34;
+                const headX = shoulderX + Math.sin(bodyLean * 0.8) * 14;
+                const headY = shoulderY - Math.cos(bodyLean * 0.8) * 14;
+
+                // 1. 脚の描画
+                ctx.beginPath();
+                if (!this.isGrounded) {
+                    if (this.isSmashing && this.swingTimer > 0) {
+                        ctx.moveTo(0, hipY);
+                        ctx.lineTo(-dir * 16, hipY + 14);
+                        ctx.lineTo(-dir * 26, hipY + 26);
+                        ctx.moveTo(0, hipY);
+                        ctx.lineTo(dir * 12, hipY + 18);
+                        ctx.lineTo(dir * 6, hipY + 30);
+                    } else {
+                        ctx.moveTo(0, hipY);
+                        ctx.lineTo(-12, hipY + 14);
+                        ctx.lineTo(-8, hipY + 26);
+                        ctx.moveTo(0, hipY);
+                        ctx.lineTo(14, hipY + 12);
+                        ctx.lineTo(10, hipY + 24);
+                    }
+                } else {
+                    const stride = Math.sin(this.walkCycle) * 14;
+                    const kneeBend = Math.abs(breatheOffset) * 1.4;
+                    ctx.moveTo(0, hipY);
+                    ctx.lineTo(-8 - stride * 0.5 - kneeBend, hipY + 18);
+                    ctx.lineTo(-10 - stride, 0);
+                    ctx.moveTo(0, hipY);
+                    ctx.lineTo(8 + stride * 0.5 + kneeBend, hipY + 18);
+                    ctx.lineTo(10 + stride, 0);
+                }
+                ctx.stroke();
+
+                // 2. 胴体
+                ctx.beginPath();
+                ctx.moveTo(0, hipY);
+                ctx.quadraticCurveTo(shoulderX * 0.3, (hipY + shoulderY) / 2, shoulderX, shoulderY);
+                ctx.stroke();
+
+                // 3. 頭部
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(headX, headY, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // キャラクター別のヘアスタイル＆ハチマキ演出
+                if (this.isPlayer || this.profileId === 'p2') {
+                    // プレイヤー（P1 / P2）：鮮やかなハチマキとたなびく帯
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 12, headY - 4);
+                    ctx.lineTo(headX + 12, headY - 4);
+                    ctx.stroke();
+                    const tailWave = Math.sin(this.idleTimer * 3 + this.walkCycle) * 4;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - dir * 12, headY - 4);
+                    ctx.lineTo(headX - dir * 22, headY - 1 + tailWave);
+                    ctx.moveTo(headX - dir * 12, headY - 4);
+                    ctx.lineTo(headX - dir * 20, headY + 5 - tailWave);
+                    ctx.stroke();
+                } else if (this.profileId === 'mmta') {
+                    ctx.fillStyle = this.hairColor;
+                    ctx.beginPath();
+                    ctx.arc(headX, headY - 2, 13.5, Math.PI * 0.92, Math.PI * 2.08);
+                    ctx.fill();
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 12, headY - 5);
+                    ctx.lineTo(headX + 12, headY - 5);
+                    ctx.stroke();
+                } else if (this.profileId === 'lcwei') {
+                    ctx.fillStyle = this.hairColor;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 12, headY - 4);
+                    ctx.lineTo(headX - 9, headY - 17);
+                    ctx.lineTo(headX - 2, headY - 13);
+                    ctx.lineTo(headX + 3, headY - 19);
+                    ctx.lineTo(headX + 8, headY - 13);
+                    ctx.lineTo(headX + 12, headY - 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 11, headY - 4);
+                    ctx.lineTo(headX + 11, headY - 4);
+                    ctx.stroke();
+                } else if (this.profileId === 'vaxe') {
+                    ctx.fillStyle = this.hairColor;
+                    ctx.beginPath();
+                    ctx.arc(headX, headY - 3, 13.8, Math.PI * 0.95, Math.PI * 2.05);
+                    ctx.lineTo(headX + 8, headY - 17);
+                    ctx.lineTo(headX - 3, headY - 18);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 12, headY - 4);
+                    ctx.lineTo(headX + 12, headY - 4);
+                    ctx.stroke();
+                } else if (this.profileId === 'ldan') {
+                    ctx.fillStyle = this.hairColor;
+                    ctx.beginPath();
+                    ctx.arc(headX, headY - 2, 13.5, Math.PI * 0.95, Math.PI * 2.05);
+                    ctx.fill();
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 12, headY - 4);
+                    ctx.lineTo(headX + 12, headY - 4);
+                    ctx.stroke();
+                } else if (this.profileId === 'thdyat' || this.profileId === 'knshmt' || this.profileId === 'agntng') {
+                    ctx.fillStyle = this.hairColor;
+                    ctx.beginPath();
+                    ctx.arc(headX, headY - 2.5, 13.4, Math.PI * 0.95, Math.PI * 2.05);
+                    ctx.fill();
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 11.5, headY - 4);
+                    ctx.lineTo(headX + 11.5, headY - 4);
+                    ctx.stroke();
+                } else if (this.profileId === 'syqi') {
+                    ctx.fillStyle = this.hairColor;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 12, headY - 4);
+                    ctx.lineTo(headX - 6, headY - 17);
+                    ctx.lineTo(headX, headY - 13);
+                    ctx.lineTo(headX + 6, headY - 18);
+                    ctx.lineTo(headX + 12, headY - 4);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = this.bandColor;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(headX - 11.5, headY - 4);
+                    ctx.lineTo(headX + 11.5, headY - 4);
+                    ctx.stroke();
+                }
+
+                // 3.5 表情
+                const worldHeadX = this.x + headX * scale;
+                const worldHeadY = this.y + headY * scale;
+                const lookAngle = Math.atan2(shuttle.y - worldHeadY, shuttle.x - worldHeadX);
+                const eyeOffsetX = Math.cos(lookAngle) * 3.5 + dir * 2;
+                const eyeOffsetY = Math.sin(lookAngle) * 2.5;
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.fillStyle = '#ffffff';
+                ctx.lineWidth = 2;
+
+                if (this.emotion === 'happy') {
+                    ctx.beginPath();
+                    ctx.moveTo(headX + dir * 2 - 4, headY + 1);
+                    ctx.lineTo(headX + dir * 2 - 1, headY - 2);
+                    ctx.lineTo(headX + dir * 2 + 2, headY + 1);
+                    ctx.moveTo(headX + dir * 2 + 4, headY + 1);
+                    ctx.lineTo(headX + dir * 2 + 7, headY - 2);
+                    ctx.lineTo(headX + dir * 2 + 10, headY + 1);
+                    ctx.stroke();
+                } else if (this.emotion === 'sad') {
+                    ctx.beginPath();
+                    ctx.moveTo(headX + dir * 2 - 3, headY - 2);
+                    ctx.lineTo(headX + dir * 2 + 1, headY + 1);
+                    ctx.lineTo(headX + dir * 2 - 3, headY + 4);
+                    ctx.moveTo(headX + dir * 2 + 9, headY - 2);
+                    ctx.lineTo(headX + dir * 2 + 5, headY + 1);
+                    ctx.lineTo(headX + dir * 2 + 9, headY + 4);
+                    ctx.stroke();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(headX + eyeOffsetX - 3, headY + eyeOffsetY + 1, 2, 0, Math.PI * 2);
+                    ctx.arc(headX + eyeOffsetX + 4, headY + eyeOffsetY + 1, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    if (this.emotion === 'smash') {
+                        ctx.strokeStyle = '#fbbf24';
+                        ctx.beginPath();
+                        ctx.moveTo(headX + eyeOffsetX - 5, headY + eyeOffsetY - 3);
+                        ctx.lineTo(headX + eyeOffsetX + 6, headY + eyeOffsetY - 1);
+                        ctx.stroke();
+                    }
+                }
+
+                // 4. バランスを取る左腕（非ラケット側）
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = this.bodyWidth || 5;
+                ctx.beginPath();
+                ctx.moveTo(shoulderX, shoulderY);
+                const offHandSwing = this.swingTimer > 0 ? Math.sin(swingProgress * Math.PI) * 14 : 0;
+                ctx.lineTo(shoulderX - dir * (16 + offHandSwing), shoulderY + 14 - offHandSwing * 0.5);
+                ctx.stroke();
+
+                // 5. ラケットを持つ腕＆ラケット
+                let armAngle;
+                if (this.swingTimer > 0) {
+                    const startAngle = this.isPlayer ? -Math.PI * 0.85 : -Math.PI * 0.15;
+                    const endAngle = this.isPlayer ? Math.PI * 0.35 : -Math.PI * 1.35;
+                    armAngle = startAngle + (endAngle - startAngle) * Math.sin(swingProgress * Math.PI * 0.85);
+                } else {
+                    const readyWave = Math.sin(this.idleTimer * 2) * 0.08;
+                    armAngle = (this.isPlayer ? -Math.PI * 0.45 : -Math.PI * 0.55) + readyWave;
+                }
+
+                const handX = shoulderX + Math.cos(armAngle) * 24;
+                const handY = shoulderY + Math.sin(armAngle) * 24;
+
+                ctx.beginPath();
+                ctx.moveTo(shoulderX, shoulderY);
+                ctx.lineTo(handX, handY);
+                ctx.stroke();
+
+                const racketAngle = armAngle + (this.isPlayer ? 0.2 : -0.2);
+                const shaftEndX = handX + Math.cos(racketAngle) * 22;
+                const shaftEndY = handY + Math.sin(racketAngle) * 22;
+
+                // スイング中の残像エフェクト
+                if (this.swingTimer > 0 && swingProgress < 0.75) {
+                    ctx.save();
+                    ctx.strokeStyle = this.isSmashing ? 'rgba(251, 191, 36, 0.45)' : 'rgba(255, 255, 255, 0.25)';
+                    ctx.lineWidth = this.isSmashing ? 10 : 6;
+                    ctx.beginPath();
+                    ctx.arc(shoulderX, shoulderY, 52, armAngle - dir * 0.7, armAngle, !this.isPlayer);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(handX, handY);
+                ctx.lineTo(shaftEndX, shaftEndY);
+                ctx.stroke();
+
+                const headCenterX = shaftEndX + Math.cos(racketAngle) * 14;
+                const headCenterY = shaftEndY + Math.sin(racketAngle) * 14;
+
+                ctx.save();
+                ctx.translate(headCenterX, headCenterY);
+                ctx.rotate(racketAngle);
+                ctx.strokeStyle = this.isSmashing && this.swingTimer > 0 ? '#fbbf24' : this.racketColor;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(-10, 0); ctx.lineTo(10, 0);
+                ctx.moveTo(0, -7); ctx.lineTo(0, 7);
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.restore();
+            }
+        }
+
+        // シャトルクラス
+        class Shuttle {
+            constructor() {
+                this.reset('player');
+            }
+
+            reset(serveSide) {
+                this.radius = 9;
+                this.vx = 0;
+                this.vy = 0;
+                this.rotation = 0;
+                this.isSmash = false;
+                this.trail = [];
+                lastHitter = null;
+                this.attachToServer(serveSide);
+            }
+
+            attachToServer(serveSide) {
+                if (serveSide === 'player') {
+                    this.x = player.x + 32;
+                    this.y = player.y - 45;
+                    this.rotation = -0.5;
+                } else {
+                    this.x = cpu.x - 32;
+                    this.y = cpu.y - 45;
+                    this.rotation = Math.PI + 0.5;
+                }
+            }
+
+            update() {
+                if (gameState === 'SERVE') {
+                    this.attachToServer(server);
+                    return;
+                }
+
+                if (gameState !== 'PLAYING') return;
+
+                this.trail.push({ x: this.x, y: this.y, isSmash: this.isSmash });
+                if (this.trail.length > 14) this.trail.shift();
+
+                const drag = this.isSmash ? 0.991 : 0.985;
+                this.vx *= drag;
+                this.vy *= drag;
+                this.vy += 0.25;
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (Math.hypot(this.vx, this.vy) > 0.5) {
+                    this.rotation = Math.atan2(this.vy, this.vx);
+                }
+
+                if (this.x < this.radius) {
+                    this.x = this.radius;
+                    this.vx *= -0.7;
+                } else if (this.x > LOGIC_WIDTH - this.radius) {
+                    this.x = LOGIC_WIDTH - this.radius;
+                    this.vx *= -0.7;
+                }
+
+                if (this.y < this.radius) {
+                    this.y = this.radius;
+                    this.vy *= -0.5;
+                }
+
+                const netHalfWidth = 6;
+                if (this.y + this.radius > NET_TOP_Y &&
+                    Math.abs(this.x - NET_X) < netHalfWidth + this.radius) {
+                    if (this.y - this.vy <= NET_TOP_Y) {
+                        this.y = NET_TOP_Y - this.radius;
+                        this.vy *= -0.45;
+                        this.vx *= 0.6;
+                    } else {
+                        if (this.x < NET_X) {
+                            this.x = NET_X - netHalfWidth - this.radius;
+                        } else {
+                            this.x = NET_X + netHalfWidth + this.radius;
+                        }
+                        this.vx *= -0.45;
+                        this.isSmash = false;
+                    }
+                }
+
+                if (this.y + this.radius >= GROUND_Y) {
+                    this.y = GROUND_Y - this.radius;
+                    const winner = this.x < NET_X ? 'cpu' : 'player';
+                    handlePointScored(winner);
+                }
+            }
+
+            draw(ctx) {
+                if (gameState === 'PLAYING') {
+                    const heightRatio = Math.max(0.2, 1 - (GROUND_Y - this.y) / 500);
+                    ctx.fillStyle = this.isSmash ? 'rgba(251, 191, 36, 0.45)' : 'rgba(255, 255, 255, 0.25)';
+                    ctx.beginPath();
+                    ctx.ellipse(this.x, GROUND_Y + 2, 16 * heightRatio, 4 * heightRatio, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                for (let i = 0; i < this.trail.length; i++) {
+                    const t = this.trail[i];
+                    const ratio = (i + 1) / this.trail.length;
+                    ctx.fillStyle = t.isSmash
+                        ? `rgba(251, 191, 36, ${ratio * 0.55})`
+                        : `rgba(255, 255, 255, ${ratio * 0.28})`;
+                    ctx.beginPath();
+                    ctx.arc(t.x, t.y, this.radius * ratio * 0.85, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                ctx.fillStyle = this.isSmash ? '#fef08a' : '#f8fafc';
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(2, -5);
+                ctx.lineTo(-14, -10);
+                ctx.lineTo(-11, 0);
+                ctx.lineTo(-14, 10);
+                ctx.lineTo(2, 5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = this.isSmash ? '#f59e0b' : '#ef4444';
+                ctx.beginPath();
+                ctx.arc(3, 0, 6, -Math.PI / 2, Math.PI / 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // インスタンス生成
+        const player = new Stickman(220, true);
+        const cpu = new Stickman(LOGIC_WIDTH - 220, false);
+        const shuttle = new Shuttle();
+
+        function createParticles(x, y, color, count = 12, speedScale = 6) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (Math.random() * 0.8 + 0.2) * speedScale;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    color
+                });
+            }
+        }
+
+        function createShockwave(x, y, color = '#fbbf24') {
+            shockwaves.push({
+                x, y,
+                radius: 10,
+                maxRadius: 85,
+                alpha: 0.9,
+                color
+            });
+        }
+
+        // ラケットヒットチェックと打ち返し物理
+        function checkRacketHit(character) {
+            if (character.swingTimer <= 0) return;
+            if (character.swingTimer < character.swingDuration - 9) return;
+
+            const hitbox = character.getRacketHitbox();
+            const dist = Math.hypot(shuttle.x - hitbox.x, shuttle.y - hitbox.y);
+
+            if (dist <= hitbox.radius + shuttle.radius) {
+                const dir = character.isPlayer ? 1 : -1;
+
+                // サーブ時の処理
+                if (gameState === 'SERVE') {
+                    if ((character.isPlayer && server === 'player') || (!character.isPlayer && server === 'cpu')) {
+                        gameState = 'PLAYING';
+                        lastHitter = character.isPlayer ? 'player' : 'cpu';
+                        shuttle.vx = dir * 9.8;
+                        shuttle.vy = -8.5;
+                        shuttle.isSmash = false;
+                        playHitSound('normal');
+                        createParticles(shuttle.x, shuttle.y, '#38bdf8', 8);
+                    }
+                    return;
+                }
+
+                // ネット上端付近の救出判定
+                const isOnTopOfNet = Math.abs(shuttle.x - NET_X) <= 18 &&
+                                     shuttle.y <= NET_TOP_Y + 6 &&
+                                     shuttle.y >= NET_TOP_Y - 26;
+
+                if (!isOnTopOfNet) {
+                    if (character.isPlayer && shuttle.x > NET_X) return;
+                    if (!character.isPlayer && shuttle.x < NET_X) return;
+                }
+
+                if ((character.isPlayer && shuttle.vx > 2 && lastHitter === 'player') ||
+                    (!character.isPlayer && shuttle.vx < -2 && lastHitter === 'cpu')) {
+                    return;
+                }
+
+                // 二度打ち（ダブルタッチ）反則チェック
+                const currentHitter = character.isPlayer ? 'player' : 'cpu';
+                if (lastHitter === currentHitter) {
+                    const winner = character.isPlayer ? 'cpu' : 'player';
+                    createParticles(shuttle.x, shuttle.y, '#ef4444', 12, 5);
+                    handlePointScored(winner, 'DOUBLE TOUCH!');
+                    return;
+                }
+                lastHitter = currentHitter;
+
+                rallyCount++;
+                rallyCountEl.textContent = rallyCount;
+                rallyModeCountEl.textContent = rallyCount;
+
+                // 各プレイヤーの「前（ネット方向）」「後（自コート奥方向）」入力判定
+                const isHumanP1 = character.isPlayer;
+                const isHumanP2 = !character.isPlayer && gameMode === 'pvp';
+                const pressForward = isHumanP1 ? keys.right : (isHumanP2 ? keysP2.left : false);
+                const pressBack = isHumanP1 ? keys.left : (isHumanP2 ? keysP2.right : false);
+
+                if (character.isSmashing && shuttle.y < GROUND_Y - 85) {
+                    // スマッシュ！
+                    shuttle.vx = dir * 14.5;
+                    shuttle.vy = 5.4;
+                    shuttle.isSmash = true;
+                    shakeTime = 12;
+                    hitStopFrames = 3;
+                    smashFlashAlpha = 0.65;
+                    playHitSound('smash');
+                    createParticles(shuttle.x, shuttle.y, '#fbbf24', 22, 8);
+                    createShockwave(shuttle.x, shuttle.y, '#fbbf24');
+                    showBanner('SMASH!!', '#fbbf24', 550);
+                } else if (pressForward) {
+                    // 前方向入力＋打つ：ネット際に落とすドロップショット
+                    shuttle.vx = dir * 7.2;
+                    shuttle.vy = -5.8;
+                    shuttle.isSmash = false;
+                    playHitSound('drop');
+                    createParticles(shuttle.x, shuttle.y, '#38bdf8', 10, 4);
+                    showBanner('DROP!', '#38bdf8', 450);
+                } else if (pressBack) {
+                    // 後方向入力＋打つ：相手コート奥へ高く飛ばすハイクリア
+                    shuttle.vx = dir * 10.6;
+                    shuttle.vy = -10.8;
+                    shuttle.isSmash = false;
+                    playHitSound('clear');
+                    createParticles(shuttle.x, shuttle.y, '#34d399', 10, 4);
+                    showBanner('CLEAR!', '#34d399', 450);
+                } else if (shuttle.y < GROUND_Y - 125) {
+                    // 高い打点からのドロップ（自動）
+                    shuttle.vx = dir * 7.8;
+                    shuttle.vy = -5.4;
+                    shuttle.isSmash = false;
+                    playHitSound('drop');
+                    createParticles(shuttle.x, shuttle.y, '#38bdf8', 8);
+                } else {
+                    // 低い打点からのハイクリア
+                    shuttle.vx = dir * 9.8;
+                    shuttle.vy = -10.2;
+                    shuttle.isSmash = false;
+                    playHitSound('clear');
+                    createParticles(shuttle.x, shuttle.y, '#ffffff', 8);
+                }
+            }
+        }
+
+        function showCpuComment(outcome) {
+            let list = currentCpuProfile.rallyComments;
+            if (outcome === 'cpu_win') list = currentCpuProfile.winComments;
+            else if (outcome === 'player_win') list = currentCpuProfile.loseComments;
+
+            const comment = list[Math.floor(Math.random() * list.length)];
+            cpuCommentDot.style.backgroundColor = currentCpuProfile.color;
+            cpuCommentName.style.color = currentCpuProfile.color;
+            cpuCommentName.textContent = currentCpuProfile.name;
+            cpuCommentText.textContent = `「${comment}」`;
+            cpuCommentBox.classList.remove('hidden');
+        }
+
+        function updateAndRenderRallyRanking(score, partnerName) {
+            rallyRankings.push({
+                score: score,
+                partner: partnerName,
+                date: Date.now()
+            });
+            rallyRankings.sort((a, b) => b.score - a.score || b.date - a.date);
+            rallyRankings = rallyRankings.slice(0, 5);
+            try {
+                localStorage.setItem('stickman_badminton_rally_rankings', JSON.stringify(rallyRankings));
+            } catch (e) {}
+
+            const medals = ['🥇', '🥈', '🥉', '4位', '5位'];
+            rallyRankingList.innerHTML = rallyRankings.map((item, idx) => {
+                const isLatest = item.score === score && idx === rallyRankings.findIndex(r => r.score === score);
+                const highlight = isLatest ? 'bg-emerald-500/25 border border-emerald-400/50 text-white' : 'bg-slate-900/70 text-slate-300';
+                return `<li class="flex items-center justify-between px-2.5 py-1 rounded-lg ${highlight}">
+                    <span>${medals[idx]} <span class="text-xs text-slate-400 ml-1">vs ${item.partner}</span></span>
+                    <span class="font-black text-amber-300">${item.score} 回</span>
+                </li>`;
+            }).join('');
+            rallyRankingBox.classList.remove('hidden');
+        }
+
+        function handlePointScored(winner, reasonText = '') {
+            if (gameState !== 'PLAYING') return;
+
+            gameState = 'POINT_WAIT';
+            shuttle.isSmash = false;
+
+            if (gameMode === 'rally') {
+                const finalRally = rallyCount;
+                const isNewRecord = finalRally > bestRallyScore && finalRally > 0;
+                if (isNewRecord) {
+                    bestRallyScore = finalRally;
+                    localStorage.setItem('stickman_badminton_best_rally', String(bestRallyScore));
+                    rallyBestScoreEl.textContent = bestRallyScore;
+                }
+
+                playPointSound(isNewRecord || finalRally >= 10);
+                player.setEmotion(isNewRecord ? 'happy' : 'normal', 90);
+                cpu.setEmotion(isNewRecord ? 'happy' : 'normal', 90);
+
+                const endBanner = reasonText ? `${reasonText} (${finalRally}回)` : `${finalRally} RALLIES!`;
+                showBanner(endBanner, isNewRecord ? '#fbbf24' : '#34d399', 1200);
+
+                lastShareText = `私は${finalRally}回ラリーを続けました`;
+
+                setTimeout(() => {
+                    gameState = 'GAMEOVER';
+                    overlayBadge.textContent = isNewRecord ? ' NEW RECORD!! 自己ベスト更新！' : 'RALLY FINISHED!';
+                    overlayTitle.textContent = `${finalRally} 回連続！わあ！！`;
+                    overlayTitle.className = 'text-2xl sm:text-5xl font-black mb-2 sm:mb-3 text-emerald-400';
+                    overlayDesc.textContent = isNewRecord
+                        ? `自己ベスト更新！！！！（パートナー: ${currentCpuProfile.name}）`
+                        : `現在の自己ベスト記録：${bestRallyScore} 回（パートナー: ${currentCpuProfile.name}）`;
+                    updateAndRenderRallyRanking(finalRally, currentCpuProfile.name);
+                    showCpuComment('rally');
+                    startBtn.textContent = 'もう一度ラリー！';
+                    shareXBtn.classList.remove('hidden');
+                    overlay.classList.remove('opacity-0', 'pointer-events-none');
+                }, 1250);
+                return;
+            }
+
+            // 試合モード / 対人戦モード（7点先取）
+            rallyCount = 0;
+            rallyCountEl.textContent = 0;
+
+            const isPvp = (gameMode === 'pvp');
+            const p1Name = isPvp ? 'P1' : 'YOU';
+            const p2Name = isPvp ? 'P2' : currentCpuProfile.name;
+
+            if (winner === 'player') {
+                playerScore++;
+                playerScoreEl.textContent = playerScore;
+                server = 'player';
+                player.setEmotion('happy', 80);
+                cpu.setEmotion('sad', 80);
+                playPointSound(true);
+                showBanner(reasonText ? `${p1Name} POINT! (${reasonText})` : `${p1Name} POINT!`, '#38bdf8', 1100);
+            } else {
+                cpuScore++;
+                cpuScoreEl.textContent = cpuScore;
+                server = 'cpu';
+                player.setEmotion('sad', 80);
+                cpu.setEmotion('happy', 80);
+                playPointSound(!isPvp ? false : true);
+                showBanner(reasonText ? `${p2Name} POINT! (${reasonText})` : `${p2Name} POINT!`, '#fb7185', 1100);
+            }
+
+            if (playerScore >= WINNING_SCORE || cpuScore >= WINNING_SCORE) {
+                setTimeout(() => {
+                    gameState = 'GAMEOVER';
+                    const isP1Win = playerScore >= WINNING_SCORE;
+
+                    if (isPvp) {
+                        overlayBadge.textContent = '2P MATCH RESULT!';
+                        overlayTitle.textContent = isP1Win ? 'P1 WIN!!' : 'P2 WIN!!';
+                        overlayTitle.className = isP1Win
+                            ? 'text-3xl sm:text-5xl font-black mb-2 sm:mb-3 text-sky-400'
+                            : 'text-3xl sm:text-5xl font-black mb-2 sm:mb-3 text-rose-400';
+                        overlayDesc.textContent = `最終スコア：P1 ${playerScore} - ${cpuScore} P2`;
+                        rallyRankingBox.classList.add('hidden');
+                        cpuCommentBox.classList.add('hidden');
+                        lastShareText = `対人戦 (2P) で ${isP1Win ? 'P1' : 'P2'} が (${playerScore} : ${cpuScore}) で勝利しました！`;
+                        shareXBtn.classList.remove('hidden');
+                        startBtn.textContent = 'もう一度対人戦！';
+                    } else {
+                        const diffLabelMap = { easy: 'よわい', normal: 'ふつう', hard: 'つよい' };
+                        const diffLabel = diffLabelMap[difficulty] || 'ふつう';
+
+                        overlayBadge.textContent = isP1Win ? 'VICTORY!' : 'DEFEAT...';
+                        overlayTitle.textContent = isP1Win ? 'YOU WIN!!' : `${currentCpuProfile.name} WIN...`;
+                        overlayTitle.className = isP1Win
+                            ? 'text-3xl sm:text-5xl font-black mb-2 sm:mb-3 text-amber-400'
+                            : 'text-3xl sm:text-5xl font-black mb-2 sm:mb-3 text-rose-400';
+                        overlayDesc.textContent = `最終スコア：あなた ${playerScore} - ${cpuScore} ${currentCpuProfile.name}（難易度：${diffLabel}）`;
+                        rallyRankingBox.classList.add('hidden');
+                        showCpuComment(isP1Win ? 'player_win' : 'cpu_win');
+                        startBtn.textContent = 'もう一度対戦！';
+
+                        if (isP1Win) {
+                            lastShareText = `『${diffLabel}』の相手に(${playerScore} : ${cpuScore})で勝利しました`;
+                            shareXBtn.classList.remove('hidden');
+                        } else {
+                            shareXBtn.classList.add('hidden');
+                        }
+                    }
+
+                    overlay.classList.remove('opacity-0', 'pointer-events-none');
+                }, 1200);
+            } else {
+                setTimeout(() => {
+                    player.reset();
+                    cpu.reset();
+                    shuttle.reset(server);
+                    gameState = 'SERVE';
+                }, 1200);
+            }
+        }
+
+        let bannerTimeout;
+        function showBanner(text, bgColor, duration = 1000) {
+            clearTimeout(bannerTimeout);
+            pointText.textContent = text;
+            pointText.style.backgroundColor = bgColor;
+            pointBanner.classList.remove('opacity-0', 'scale-50');
+            pointBanner.classList.add('opacity-100', 'scale-100');
+
+            bannerTimeout = setTimeout(() => {
+                pointBanner.classList.remove('opacity-100', 'scale-100');
+                pointBanner.classList.add('opacity-0', 'scale-50');
+            }, duration);
+        }
+
+        // CPU AI制御（対人戦モードでは呼ばれない）
+        let cpuServeDelay = 0;
+        function updateCPU() {
+            const effectiveDiff = gameMode === 'rally' ? 'normal' : difficulty;
+            const config = {
+                easy:   { speed: 3.6, reactX: NET_X - 40, smashChance: 0.15, errorMargin: 35 },
+                normal: { speed: 5.0, reactX: NET_X - 120, smashChance: gameMode === 'rally' ? 0.10 : 0.60, errorMargin: 15 },
+                hard:   { speed: 6.4, reactX: 0, smashChance: 0.90, errorMargin: 4 }
+            }[effectiveDiff];
+
+            cpu.speed = config.speed;
+
+            if (gameState === 'SERVE' && server === 'cpu') {
+                cpu.vx = 0;
+                cpuServeDelay++;
+                if (cpuServeDelay > 55) {
+                    cpu.swing();
+                    cpuServeDelay = 0;
+                }
+                return;
+            } else {
+                cpuServeDelay = 0;
+            }
+
+            if (gameState !== 'PLAYING') {
+                cpu.vx = 0;
+                return;
+            }
+
+            let targetX = LOGIC_WIDTH - 200;
+            const isNetTopBall = Math.abs(shuttle.x - NET_X) <= 18 && shuttle.y <= NET_TOP_Y + 6;
+            if (shuttle.x > config.reactX || shuttle.vx > 0 || isNetTopBall) {
+                const predictX = isNetTopBall ? (NET_X + 32) : (shuttle.x + shuttle.vx * 10);
+                const minTargetX = isNetTopBall ? (NET_X + 28) : (NET_X + 46);
+                targetX = Math.max(minTargetX, Math.min(LOGIC_WIDTH - 45, predictX + 26));
+            }
+
+            const diffX = targetX - cpu.x;
+            if (Math.abs(diffX) > config.errorMargin) {
+                cpu.vx = Math.sign(diffX) * cpu.speed;
+            } else {
+                cpu.vx = 0;
+            }
+
+            const hitbox = cpu.getRacketHitbox();
+            const distToShuttle = Math.hypot(shuttle.x - hitbox.x, shuttle.y - hitbox.y);
+            const canReachShuttle = (shuttle.x >= NET_X) || isNetTopBall;
+
+            if (gameState === 'PLAYING' && canReachShuttle && shuttle.x < cpu.x + 15 && lastHitter !== 'cpu') {
+                const distFromNet = cpu.x - NET_X;
+                let distanceFactor = 1.0;
+                if (distFromNet < 95) distanceFactor = 0.08;
+                else if (distFromNet > 340) distanceFactor = 0.05;
+                else if (distFromNet > 270) distanceFactor = 0.25;
+                const adjustedSmashChance = config.smashChance * distanceFactor;
+
+                if (shuttle.y < GROUND_Y - 135 && shuttle.y > GROUND_Y - 265 &&
+                    Math.abs(shuttle.x - (cpu.x - 35)) < 65 && cpu.isGrounded) {
+                    if (Math.random() < adjustedSmashChance) {
+                        cpu.jump();
+                    }
+                }
+
+                if (distToShuttle < hitbox.radius + 14) {
+                    cpu.swing();
+                }
+            }
+        }
+
+        function drawCourt() {
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+            bgGrad.addColorStop(0, '#0f172a');
+            bgGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, LOGIC_WIDTH, GROUND_Y);
+
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.05)';
+            for (let i = 100; i < LOGIC_WIDTH; i += 220) {
+                ctx.fillRect(i, 60, 120, 180);
+            }
+
+            ctx.fillStyle = '#065f46';
+            ctx.fillRect(0, GROUND_Y, LOGIC_WIDTH, LOGIC_HEIGHT - GROUND_Y);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(20, GROUND_Y + 2);
+            ctx.lineTo(LOGIC_WIDTH - 20, GROUND_Y + 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(NET_X - SERVICE_LINE_OFFSET, GROUND_Y);
+            ctx.lineTo(NET_X - SERVICE_LINE_OFFSET, LOGIC_HEIGHT);
+            ctx.moveTo(NET_X + SERVICE_LINE_OFFSET, GROUND_Y);
+            ctx.lineTo(NET_X + SERVICE_LINE_OFFSET, LOGIC_HEIGHT);
+            ctx.stroke();
+
+            if (gameState === 'SERVE') {
+                const lineX = server === 'player'
+                    ? (NET_X - SERVICE_LINE_OFFSET)
+                    : (NET_X + SERVICE_LINE_OFFSET);
+                ctx.save();
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.38)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 6]);
+                ctx.beginPath();
+                ctx.moveTo(lineX, GROUND_Y - 120);
+                ctx.lineTo(lineX, GROUND_Y);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(NET_X - 4, NET_TOP_Y, 8, NET_HEIGHT);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.5;
+            for (let y = NET_TOP_Y + 12; y < GROUND_Y; y += 14) {
+                ctx.beginPath();
+                ctx.moveTo(NET_X - 3, y);
+                ctx.lineTo(NET_X + 3, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(NET_X - 5, NET_TOP_Y - 3, 10, 10);
+
+            if (gameState === 'SERVE') {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.font = 'bold 20px "M PLUS Rounded 1c", sans-serif';
+                ctx.textAlign = 'center';
+                let msg = '';
+                if (gameMode === 'pvp') {
+                    msg = server === 'player'
+                        ? 'P1のサーブ！Spaceキー（または左の「打」）でサーブ'
+                        : 'P2のサーブ！Enterキー（または右の「打」）でサーブ';
+                } else {
+                    msg = server === 'player'
+                        ? 'あなたのサーブ！「打つ！」またはスペースキーでサーブ'
+                        : `${currentCpuProfile.name} のサーブ準備中...`;
+                }
+                ctx.fillText(msg, LOGIC_WIDTH / 2, 110);
+            }
+        }
+
+        function updateAndDrawParticles() {
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.radius += 7;
+                sw.alpha -= 0.06;
+                if (sw.alpha <= 0) {
+                    shockwaves.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = sw.alpha;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.25;
+                p.life -= 0.04;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 4 * p.life, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        function drawSmashSpeedLines() {
+            if (smashFlashAlpha <= 0) return;
+            ctx.save();
+            ctx.strokeStyle = `rgba(251, 191, 36, ${smashFlashAlpha * 0.6})`;
+            ctx.lineWidth = 3;
+            const cx = LOGIC_WIDTH / 2;
+            const cy = LOGIC_HEIGHT / 2;
+            for (let i = 0; i < 24; i++) {
+                const angle = (i / 24) * Math.PI * 2;
+                const innerR = 340 + (i % 3) * 35;
+                const outerR = 620;
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
+                ctx.lineTo(cx + Math.cos(angle) * outerR, cy + Math.sin(angle) * outerR);
+                ctx.stroke();
+            }
+            ctx.restore();
+            smashFlashAlpha -= 0.045;
+        }
+
+        function startGame() {
+            initAudio();
+            player.applyPlayerSkin(selectedSkinKey);
+
+            if (gameMode === 'pvp') {
+                // 対人戦：P1・P2の選択カラーをスコアボードとキャラクターに反映
+                cpu.applyPlayerSkin(selectedP2SkinKey);
+                cpu.speed = player.speed;
+                playerNameMatchEl.textContent = 'P1';
+                playerNameMatchEl.style.color = PLAYER_SKINS[selectedSkinKey].color;
+                cpuNameMatchEl.textContent = 'P2';
+                cpuNameMatchEl.style.color = PLAYER_SKINS[selectedP2SkinKey].color;
+            } else {
+                // CPU戦・ラリーモード
+                currentCpuProfile = CPU_ROSTER[Math.floor(Math.random() * CPU_ROSTER.length)];
+                cpu.applyCpuProfile(currentCpuProfile);
+                playerNameMatchEl.textContent = 'YOU';
+                playerNameMatchEl.style.color = '#38bdf8';
+                cpuNameMatchEl.textContent = currentCpuProfile.name;
+                cpuNameMatchEl.style.color = currentCpuProfile.color;
+                cpuNameRallyEl.textContent = currentCpuProfile.name;
+                cpuNameRallyEl.style.color = currentCpuProfile.color;
+            }
+
+            playerScore = 0;
+            cpuScore = 0;
+            rallyCount = 0;
+            playerScoreEl.textContent = 0;
+            cpuScoreEl.textContent = 0;
+            rallyCountEl.textContent = 0;
+            rallyModeCountEl.textContent = 0;
+            server = 'player';
+            player.reset();
+            cpu.reset();
+            shuttle.reset('player');
+            gameState = 'SERVE';
+
+            if (gameMode === 'rally') {
+                matchScoreboard.classList.add('hidden');
+                rallyScoreboard.classList.remove('hidden');
+            } else {
+                rallyScoreboard.classList.add('hidden');
+                matchScoreboard.classList.remove('hidden');
+            }
+
+            // タッチコントローラー切替
+            if (gameMode === 'pvp') {
+                soloControls.classList.add('hidden');
+                pvpControls.classList.remove('hidden');
+            } else {
+                pvpControls.classList.add('hidden');
+                soloControls.classList.remove('hidden');
+            }
+
+            shareXBtn.classList.add('hidden');
+            rallyRankingBox.classList.add('hidden');
+            cpuCommentBox.classList.add('hidden');
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const rect = container.getBoundingClientRect();
+            const targetRatio = LOGIC_WIDTH / LOGIC_HEIGHT;
+            let w = rect.width;
+            let h = rect.height;
+
+            if (w / h > targetRatio) {
+                w = h * targetRatio;
+            } else {
+                h = w / targetRatio;
+            }
+
+            canvas.style.width = `${w}px`;
+            canvas.style.height = `${h}px`;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+        }
+
+        function gameLoop() {
+            if (hitStopFrames > 0) {
+                hitStopFrames--;
+            } else {
+                if (gameState === 'SERVE' || gameState === 'PLAYING') {
+                    // P1（左側）入力反映
+                    player.vx = 0;
+                    if (keys.left) player.vx = -player.speed;
+                    if (keys.right) player.vx = player.speed;
+                    if (keys.up) player.jump();
+                    if (keys.swing) player.swing();
+
+                    // P2（右側：対人戦）またはCPU入力反映
+                    if (gameMode === 'pvp') {
+                        cpu.vx = 0;
+                        if (keysP2.left) cpu.vx = -cpu.speed;
+                        if (keysP2.right) cpu.vx = cpu.speed;
+                        if (keysP2.up) cpu.jump();
+                        if (keysP2.swing) cpu.swing();
+                    } else {
+                        updateCPU();
+                    }
+                } else {
+                    player.vx = 0;
+                    cpu.vx = 0;
+                }
+
+                player.update();
+                cpu.update();
+
+                checkRacketHit(player);
+                checkRacketHit(cpu);
+
+                shuttle.update();
+            }
+
+            ctx.save();
+            const scaleX = canvas.width / LOGIC_WIDTH;
+            const scaleY = canvas.height / LOGIC_HEIGHT;
+            ctx.scale(scaleX, scaleY);
+
+            if (shakeTime > 0) {
+                const dx = (Math.random() - 0.5) * 10;
+                const dy = (Math.random() - 0.5) * 10;
+                ctx.translate(dx, dy);
+                shakeTime--;
+            }
+
+            drawCourt();
+            player.draw(ctx);
+            cpu.draw(ctx);
+            shuttle.draw(ctx);
+            updateAndDrawParticles();
+            drawSmashSpeedLines();
+
+            ctx.restore();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // キーボード操作イベント（1人用 / 対人戦2人用で分岐）
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(e.code)) {
+                e.preventDefault();
+            }
+
+            if (gameMode === 'pvp') {
+                // P1（左）：A / D / W / Space
+                if (e.code === 'KeyA') keys.left = true;
+                if (e.code === 'KeyD') keys.right = true;
+                if (e.code === 'KeyW') keys.up = true;
+                if (e.code === 'Space') {
+                    if (gameState === 'MENU' || gameState === 'GAMEOVER') return;
+                    keys.swing = true;
+                }
+                // P2（右）：十字キー / Enter
+                if (e.code === 'ArrowLeft') keysP2.left = true;
+                if (e.code === 'ArrowRight') keysP2.right = true;
+                if (e.code === 'ArrowUp') keysP2.up = true;
+                if (e.code === 'Enter') {
+                    if (gameState === 'MENU' || gameState === 'GAMEOVER') return;
+                    keysP2.swing = true;
+                }
+            } else {
+                // 1人用：矢印キーとWASDの両方で1P操作
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+                if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'Enter') {
+                    if (gameState === 'MENU' || gameState === 'GAMEOVER') return;
+                    keys.swing = true;
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter'].includes(e.code)) {
+                e.preventDefault();
+            }
+
+            if (gameMode === 'pvp') {
+                if (e.code === 'KeyA') keys.left = false;
+                if (e.code === 'KeyD') keys.right = false;
+                if (e.code === 'KeyW') keys.up = false;
+                if (e.code === 'Space') keys.swing = false;
+
+                if (e.code === 'ArrowLeft') keysP2.left = false;
+                if (e.code === 'ArrowRight') keysP2.right = false;
+                if (e.code === 'ArrowUp') keysP2.up = false;
+                if (e.code === 'Enter') keysP2.swing = false;
+            } else {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+                if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+                if (e.code === 'Space' || e.code === 'KeyZ' || e.code === 'Enter') keys.swing = false;
+            }
+        });
+
+        // タッチ＆マウスボタン連携ヘルパー
+        function bindButton(btnId, targetKeys, keyName) {
+            const btn = document.getElementById(btnId);
+            const press = (e) => {
+                e.preventDefault();
+                initAudio();
+                targetKeys[keyName] = true;
+                btn.classList.add('active');
+            };
+            const release = (e) => {
+                e.preventDefault();
+                targetKeys[keyName] = false;
+                btn.classList.remove('active');
+            };
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        }
+
+        // 1人用タッチボタン
+        bindButton('btn-left', keys, 'left');
+        bindButton('btn-right', keys, 'right');
+        bindButton('btn-jump', keys, 'up');
+        bindButton('btn-swing', keys, 'swing');
+
+        // 対人戦用タッチボタン（P1 / P2）
+        bindButton('btn-p1-left', keys, 'left');
+        bindButton('btn-p1-right', keys, 'right');
+        bindButton('btn-p1-jump', keys, 'up');
+        bindButton('btn-p1-swing', keys, 'swing');
+
+        bindButton('btn-p2-left', keysP2, 'left');
+        bindButton('btn-p2-right', keysP2, 'right');
+        bindButton('btn-p2-jump', keysP2, 'up');
+        bindButton('btn-p2-swing', keysP2, 'swing');
+
+        // オーバーレイ説明文の更新ヘルパー
+        function updateOverlayDescByMode() {
+            if (gameMode === 'pvp') {
+                overlayDesc.innerHTML =
+                    '<span class="text-sky-300 font-bold">【1P（左）】</span>移動：A / D ｜ 跳：W ｜ 打：Space<br>' +
+                    '<span class="text-rose-300 font-bold">【2P（右）】</span>移動：← / → ｜ 跳：↑ ｜ 打：Enter<br>' +
+                    '<span class="text-amber-400 font-bold">前＋打：ドロップ ／ 後＋打：ハイクリア ／ 空中＋打：スマッシュ</span>';
+            } else {
+                overlayDesc.innerHTML =
+                    '【操作】移動・ジャンプ・スイングで白熱のラリー！<br>' +
+                    '<span class="text-sky-300 font-bold">前(→)＋打つ：ドロップ</span> ／ <span class="text-emerald-300 font-bold">後(←)＋打つ：ハイクリア</span><br>' +
+                    '<span class="text-amber-400 font-bold">ジャンプ中のスイングで必殺スマッシュ炸裂！</span>';
+            }
+        }
+
+        // ゲームモード選択ボタン
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.mode-btn').forEach(b => {
+                    b.className = 'mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black text-slate-300 hover:text-white transition';
+                });
+                gameMode = btn.dataset.mode;
+                shareXBtn.classList.add('hidden');
+                rallyRankingBox.classList.add('hidden');
+                cpuCommentBox.classList.add('hidden');
+
+                // 入力状態をリセット
+                keys.left = keys.right = keys.up = keys.swing = false;
+                keysP2.left = keysP2.right = keysP2.up = keysP2.swing = false;
+
+                if (gameMode === 'rally') {
+                    btn.className = 'mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black bg-emerald-600 text-white shadow transition';
+                    difficultySelector.classList.add('hidden');
+                    p2SkinSelector.classList.add('hidden');
+                    p1ColorLabel.textContent = 'マイカラー:';
+                    rallyModeInfo.classList.remove('hidden');
+                    soloControls.classList.remove('hidden');
+                    pvpControls.classList.add('hidden');
+                    overlayBadge.textContent = '連続ラリー記録に挑戦！';
+                    startBtn.textContent = 'ラリー開始！';
+                    startBtn.className = 'game-btn px-6 sm:px-8 py-3 sm:py-3.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black text-base sm:text-lg rounded-2xl tracking-wider';
+                } else if (gameMode === 'pvp') {
+                    btn.className = 'mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black bg-rose-600 text-white shadow transition';
+                    difficultySelector.classList.add('hidden');
+                    p2SkinSelector.classList.remove('hidden');
+                    p1ColorLabel.textContent = '1Pカラー:';
+                    rallyModeInfo.classList.add('hidden');
+                    soloControls.classList.add('hidden');
+                    pvpControls.classList.remove('hidden');
+                    overlayBadge.textContent = '2P 7点先取マッチ！';
+                    startBtn.textContent = '対人戦開始！';
+                    startBtn.className = 'game-btn px-6 sm:px-8 py-3 sm:py-3.5 bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white font-black text-base sm:text-lg rounded-2xl tracking-wider';
+                } else {
+                    btn.className = 'mode-btn px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black bg-sky-600 text-white shadow transition';
+                    difficultySelector.classList.remove('hidden');
+                    p2SkinSelector.classList.add('hidden');
+                    p1ColorLabel.textContent = 'マイカラー:';
+                    rallyModeInfo.classList.add('hidden');
+                    soloControls.classList.remove('hidden');
+                    pvpControls.classList.add('hidden');
+                    overlayBadge.textContent = '7点先取マッチ！';
+                    startBtn.textContent = '試合開始！';
+                    startBtn.className = 'game-btn px-6 sm:px-8 py-3 sm:py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-base sm:text-lg rounded-2xl tracking-wider';
+                }
+
+                updateOverlayDescByMode();
+            });
+        });
+
+        // 難易度選択ボタン
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.className = 'diff-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-700 text-slate-300 hover:bg-slate-600 transition';
+                });
+                btn.className = 'diff-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-600 text-white ring-2 ring-sky-400 transition';
+                difficulty = btn.dataset.diff;
+            });
+        });
+
+        // 1Pスキンカラー選択ボタン
+        function updateSkinButtonsUI() {
+            document.querySelectorAll('.skin-btn').forEach(b => {
+                if (b.dataset.skin === selectedSkinKey) {
+                    b.classList.remove('opacity-75');
+                    b.classList.add('ring-2', 'ring-white', 'scale-110');
+                } else {
+                    b.classList.remove('ring-2', 'ring-white', 'scale-110');
+                    b.classList.add('opacity-75');
+                }
+            });
+        }
+        updateSkinButtonsUI();
+
+        document.querySelectorAll('.skin-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedSkinKey = btn.dataset.skin;
+                localStorage.setItem('stickman_badminton_skin', selectedSkinKey);
+                player.applyPlayerSkin(selectedSkinKey);
+                updateSkinButtonsUI();
+            });
+        });
+
+        // 2Pスキンカラー選択ボタン
+        function updateP2SkinButtonsUI() {
+            document.querySelectorAll('.p2-skin-btn').forEach(b => {
+                if (b.dataset.p2Skin === selectedP2SkinKey) {
+                    b.classList.remove('opacity-75');
+                    b.classList.add('ring-2', 'ring-white', 'scale-110');
+                } else {
+                    b.classList.remove('ring-2', 'ring-white', 'scale-110');
+                    b.classList.add('opacity-75');
+                }
+            });
+        }
+        updateP2SkinButtonsUI();
+
+        document.querySelectorAll('.p2-skin-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedP2SkinKey = btn.dataset.p2Skin;
+                localStorage.setItem('stickman_badminton_p2_skin', selectedP2SkinKey);
+                if (gameMode === 'pvp') {
+                    cpu.applyPlayerSkin(selectedP2SkinKey);
+                }
+                updateP2SkinButtonsUI();
+            });
+        });
+
+        // Xでシェアボタンイベント
+        shareXBtn.addEventListener('click', () => {
+            const gameUrl = window.location.href;
+            const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(lastShareText)}&url=${encodeURIComponent(gameUrl)}&hashtags=${encodeURIComponent('棒人間バドミントン')}`;
+            window.open(shareUrl, '_blank', 'noopener,noreferrer');
+        });
+
+        // UIボタンイベント
+        startBtn.addEventListener('click', () => {
+            startBtn.blur();
+            startGame();
+        });
+        resetBtn.addEventListener('click', () => {
+            resetBtn.blur();
+            gameState = 'MENU';
+            shareXBtn.classList.add('hidden');
+            rallyRankingBox.classList.add('hidden');
+            cpuCommentBox.classList.add('hidden');
+            if (gameMode === 'rally') {
+                overlayBadge.textContent = '連続ラリー記録に挑戦！';
+                startBtn.textContent = 'ラリー開始！';
+            } else if (gameMode === 'pvp') {
+                overlayBadge.textContent = '2P 7点先取マッチ！';
+                startBtn.textContent = '対人戦開始！';
+            } else {
+                overlayBadge.textContent = '7点先取マッチ！';
+                startBtn.textContent = '試合開始！';
+            }
+            overlayTitle.textContent = 'STICKMAN BADMINTON';
+            overlayTitle.className = 'text-2xl sm:text-5xl font-black mb-2 sm:mb-3 bg-gradient-to-r from-sky-400 to-emerald-400 bg-clip-text text-transparent';
+            updateOverlayDescByMode();
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+        });
+
+        soundBtn.addEventListener('click', () => {
+            soundBtn.blur();
+            soundEnabled = !soundEnabled;
+            soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // 初期化実行
+        window.onload = function() {
+            resizeCanvas();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
