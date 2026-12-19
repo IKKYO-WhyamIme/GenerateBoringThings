@@ -1,285 +1,53 @@
 <!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>しょうもない事製造機 ＆ 懐古アーカイブ</title>
-    <!-- Tailwind CSS (CDN) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts (レトロで温かみのあるフォント) -->
-    <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Zen Maru Gothic', sans-serif;
-            background-color: #f4f1ea; /* 少し黄ばんだ紙のような背景色 */
-            color: #3e3a39;
-        }
-        h1, .retro-title {
-            font-family: 'Kaisei Decol', serif; 
-        }
-        .paper-card {
-            background-color: #fffdf9;
-            border: 1px solid #dcd6c8;
-            box-shadow: 3px 3px 0px #dcd6c8;
-        }
-    </style>
-</head>
-<body class="min-h-screen py-8 px-4">
 
-    <div class="max-w-2xl mx-auto">
-        <!-- ヘッダー -->
-        <header class="text-center mb-10">
-            <p class="text-xs tracking-widest text-amber-800 mb-1">MEANINGLESS GENERATOR & ARCHIVE</p>
-            <h1 class="text-3xl md:text-4xl font-bold text-stone-800 mb-3">しょうもない事製造機</h1>
-            <p class="text-sm text-stone-600">
-                人生の役に立たない「しょうもない事」をAIが生み出し、<br class="hidden sm:inline">
-                いつか懐かしむためだけに記録し続ける場所。
-            </p>
+<html lang="ja" style="height: 100%;">
+    <head>
+        <meta charset="UTF-8">
+        <title>しょうもないことを生成するサイト</title>
+        <!-- <link rel="stylesheet" href="https://ikkyo-whyamime.github.io/GenerateBoringThings/static/styles.css"> -->
+        <link rel="stylesheet" href="./styles.css">
+
+        <!-- <script type="text/javascript" src="https://ikkyo-whyamime.github.io/GenerateBoringThings/static/script.js"></script> -->
+        <script type="module" src="./script.js"></script>
+        <!-- Google Fonts -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:ital,wght@0,200..700;1,200..700&family=LINE+Seed+JP&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:ital,wght@0,200..700;1,200..700&family=LINE+Seed+JP&family=Mochiy+Pop+One&family=Noto+Sans+JP:wght@100..900&display=swap" rel="stylesheet">
+
+    </head>
+
+    <body>
+
+        <header>
+            <h2>© B2260990</h2>
         </header>
 
-        <!-- 生成セクション -->
-        <section class="paper-card rounded-lg p-6 mb-12 text-center">
-            <div id="latest-result-box" class="min-h-[100px] flex items-center justify-center p-4 mb-6 bg-stone-100 rounded border border-dashed border-stone-300">
-                <p id="latest-text" class="text-lg font-bold text-stone-700">
-                    ボタンを押して、新たな「しょうもない事」を生み出そう。
-                </p>
-            </div>
+        <h1 style="font-size: 3.0rem; color: #ababab"><b style="color: #98bbff">しょうもないこと</b>を生成するサイト</h1>
+        <h3 style="color: #ababab;">下のボタンをクリックすると、Geminiがしょうもないことを生成してくれます。</h3>
 
-            <button id="generate-btn" class="bg-amber-700 hover:bg-amber-800 active:translate-y-0.5 text-white font-bold py-3 px-8 rounded-full shadow transition duration-150 disabled:opacity-50 disabled:cursor-not-allowed">
-                しょうもない事を生み出す
-            </button>
-            <p id="status-msg" class="text-xs text-stone-500 mt-3 h-4"></p>
-        </section>
+        <div class="display">
+        <button id="generateBoringThings">生成する</button>
 
-        <!-- アーカイブセクション -->
-        <section>
-            <div class="flex items-center justify-between border-b-2 border-stone-300 pb-2 mb-6">
-                <h2 class="retro-title text-xl font-bold text-stone-800">📜 過去のしょうもない記憶たち</h2>
-                <span id="archive-count" class="text-xs bg-stone-200 text-stone-700 px-2 py-1 rounded">読込中...</span>
-            </div>
+        <div id="displayBoringThings">
+            <p>ここに表示されるよ♡</p>
+        </div>
+        <p id="status-msg" aria-live="polite"></p>
+        </div>
 
-            <!-- アーカイブ一覧コンテナ -->
-            <div id="archive-list" class="space-y-4">
-                <!-- ここにFirebaseから取得したカードが追加されます -->
-            </div>
-        </section>
-    </div>
+        <div class="archive">
+        <h2>過去に生成したしょうもないこと</h2>
 
-    <!-- Firebase & Gemini API ロジック -->
-    <script type="module">
-        import { initializeApp } from "";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "";
-        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from "";
+        <div class="line"></div>
+        <div id="archive-list">
+            <!-- added caard here received from Firebase -->
+        </div>
 
-        // ==========================================
-        // 1. 自動設定エリア（プレビュー環境でそのまま動作します）
-        // ※ご自身のGitHub Pagesに公開する際は、ここをご自身のキーに書き換えてください
-        // ==========================================
-        const GEMINI_API_KEY = ""; // プレビュー環境では空文字のままで自動接続されます
-        
-        const defaultFirebaseConfig = {
-            apiKey: "YOUR_FIREBASE_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.appspot.com",
-            messagingSenderId: "YOUR_SENDER_ID",
-            appId: "YOUR_APP_ID"
-        };
 
-        // 環境変数があれば自動読み込み、なければ上記の設定を使用
-        const firebaseConfig = typeof __firebase_config !== 'undefined' 
-            ? JSON.parse(__firebase_config) 
-            : defaultFirebaseConfig;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'shomonai-app';
+        </div>
 
-        // ==========================================
-        // 2. Firebase 初期化 ＆ 認証
-        // ==========================================
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        
-        // データを保存するコレクションのパス
-        const archivesRef = collection(db, 'artifacts', appId, 'public', 'data', 'shomonai_archives');
-
-        // DOM要素
-        const generateBtn = document.getElementById("generate-btn");
-        const latestText = document.getElementById("latest-text");
-        const statusMsg = document.getElementById("status-msg");
-        const archiveList = document.getElementById("archive-list");
-        const archiveCount = document.getElementById("archive-count");
-
-        let currentUser = null;
-
-        // 起動時に匿名認証を実行してデータベースへのアクセス権を取得
-        async function initAuth() {
-            try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
-                }
-                startListeningArchives();
-            } catch (err) {
-                console.error("認証エラー:", err);
-                statusMsg.textContent = "データベースへの接続準備に失敗しました。";
-            }
-        }
-
-        // ==========================================
-        // 3. Gemini API で「しょうもない事」を生成する関数
-        // ==========================================
-        async function generateShomonaiKoto() {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${GEMINI_API_KEY}`;
-            
-            const prompt = `
-あなたは「人生の役に全く立たない、最高にしょうもない事」を考える天才です。
-以下の条件で、思わず「だから何だよ」「どうでもいいな」と脱力するような短い文章を1つだけ出力してください。
-
-条件：
-- 1文〜2文（80文字以内）で簡潔に。
-- 誰かを傷つける内容や下品な内容はNG。
-- 日常の些細な違和感、架空の豆知識、どうでもいい新発見などのジャンルからランダムに。
-- 解説や前置きは一切不要。生成した「しょうもない事」のテキストのみを出力すること。
-
-例：
-・消しゴムの角が丸くなると、急に他人行儀になる気がする。
-・冷蔵庫のドアを閉める直前、中の電気が消える瞬間を見届けようとして結局見られない。
-・右足の靴下だけ、いつも少しだけ左足より早く寿命を迎える。
-`;
-
-            // リトライ処理付きFetch
-            let delay = 1000;
-            for (let i = 0; i < 3; i++) {
-                const response = await fetch(url, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }],
-                        generationConfig: {
-                            temperature: 1.2, // 創造性（ランダム性）を高める
-                        }
-                    })
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    return data.candidates[0].content.parts[0].text.trim();
-                }
-                await new Promise(res => setTimeout(res, delay));
-                delay *= 2;
-            }
-            throw new Error("APIの呼び出しに失敗しました。");
-        }
-
-        // ==========================================
-        // 4. ボタンクリック時の処理（生成 ＆ Firestoreへ保存）
-        // ==========================================
-        generateBtn.addEventListener("click", async () => {
-            if (!currentUser) {
-                statusMsg.textContent = "接続準備中です。少し待ってからもう一度押してください。";
-                return;
-            }
-
-            generateBtn.disabled = true;
-            statusMsg.textContent = "AIがしょうもない事をひねり出しています...";
-            latestText.classList.add("opacity-50");
-
-            try {
-                // 1. Geminiで生成
-                const generatedText = await generateShomonaiKoto();
-                
-                // 2. 画面に表示
-                latestText.textContent = generatedText;
-                statusMsg.textContent = "アーカイブに保存中...";
-
-                // 3. Firestoreに保存（クライアント時刻も念のため保持）
-                await addDoc(archivesRef, {
-                    content: generatedText,
-                    createdAt: serverTimestamp(),
-                    clientTimestamp: Date.now()
-                });
-
-                statusMsg.textContent = "生成してアーカイブに刻みました！";
-            } catch (error) {
-                console.error(error);
-                statusMsg.textContent = "エラーが発生しました。時間をおいて試してください。";
-            } finally {
-                generateBtn.disabled = false;
-                latestText.classList.remove("opacity-50");
-                setTimeout(() => { statusMsg.textContent = ""; }, 4000);
-            }
-        });
-
-        // ==========================================
-        // 5. アーカイブのリアルタイム取得・表示（懐かしむ機能）
-        // ==========================================
-        function startListeningArchives() {
-            if (!currentUser) return;
-
-            onSnapshot(archivesRef, (snapshot) => {
-                archiveList.innerHTML = "";
-                archiveCount.textContent = `全 ${snapshot.size} 件の記録`;
-
-                if (snapshot.empty) {
-                    archiveList.innerHTML = `<p class="text-center text-stone-500 py-8">まだしょうもない事が生み出されていません。最初の1件を作ってみましょう！</p>`;
-                    return;
-                }
-
-                // メモリ上で新しい順に並び替え
-                const items = [];
-                snapshot.forEach((doc) => {
-                    items.push({ id: doc.id, ...doc.data() });
-                });
-
-                items.sort((a, b) => {
-                    const timeA = a.createdAt ? a.createdAt.toMillis() : (a.clientTimestamp || 0);
-                    const timeB = b.createdAt ? b.createdAt.toMillis() : (b.clientTimestamp || 0);
-                    return timeB - timeA;
-                });
-
-                items.forEach((data) => {
-                    // 日時のフォーマット（なつかしさを演出）
-                    let dateStr = "たった今";
-                    const timestamp = data.createdAt ? data.createdAt.toDate() : (data.clientTimestamp ? new Date(data.clientTimestamp) : null);
-                    
-                    if (timestamp) {
-                        dateStr = `${timestamp.getFullYear()}年${timestamp.getMonth() + 1}月${timestamp.getDate()}日 ${String(timestamp.getHours()).padStart(2, '0')}:${String(timestamp.getMinutes()).padStart(2, '0')} に生まれた記憶`;
-                    }
-
-                    const card = document.createElement("div");
-                    card.className = "paper-card rounded p-4 transition hover:bg-amber-50/50";
-                    card.innerHTML = `
-                        <p class="text-stone-800 text-base mb-2 leading-relaxed">${escapeHTML(data.content)}</p>
-                        <div class="text-right">
-                            <span class="text-xs text-stone-400">🕰️ ${dateStr}</span>
-                        </div>
-                    `;
-                    archiveList.appendChild(card);
-                });
-            }, (error) => {
-                console.error("データ取得エラー:", error);
-                archiveCount.textContent = "読込エラー";
-            });
-        }
-
-        // アプリ起動
-        initAuth();
-
-        // XSS対策用のエスケープ関数
-        function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, 
-                tag => ({
-                    '&': '&amp;',
-                    '<': '&lt;',
-                    '>': '&gt;',
-                    "'": '&#39;',
-                    '"': '&quot;'
-                }[tag] || tag)
-            );
-        }
-    </script>
-</body>
+        <footer>
+            <h2>...</h2>
+        </footer>
+    </body>
 </html>
