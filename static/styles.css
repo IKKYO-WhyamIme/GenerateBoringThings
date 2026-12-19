@@ -121,59 +121,84 @@ footer {
 
 @media(max-width: 768px) {
     /* Gemini made here */
+    body {
+        padding-bottom: 1rem;
+    }
+
+    header {
+        min-height: 4rem;
+        align-items: center;
+        border-radius: 0 0 1.5rem 1.5rem;
+    }
+
     h2 {
-        font-size: 1.25rem;
+        font-size: 1.35rem;
         padding-left: 1rem;
     }
 
-    h1, h3 {
-        padding: 1rem;
-        overflow-wrap: anywhere;
+    header h2 {
+        margin-block: 0.75rem;
     }
 
     h1 {
-        font-size: clamp(1.7rem, 7vw, 2.4rem) !important;
-        line-height: 1.4;
+        padding: 1.5rem 1rem 0.75rem;
+        font-size: clamp(2rem, 8vw, 2.75rem) !important;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
     }
 
     h3 {
-        font-size: 1rem;
-        line-height: 1.6;
+        padding: 0.75rem 1rem 1.5rem;
+        font-size: 1.2rem;
+        line-height: 1.7;
     }
 
     .display {
         box-sizing: border-box;
         width: calc(100% - 2rem);
         max-width: 560px;
-        padding: 1rem;
+        padding: 1.25rem 1rem;
+        border-radius: 1.25rem;
     }
 
     button {
+        width: min(100%, 260px);
+        height: 60px;
         max-width: 100%;
+        font-size: 1.25rem;
     }
 
     #displayBoringThings {
         box-sizing: border-box;
         width: 100%;
-        max-width: 400px;
+        max-width: none;
+        min-height: 5rem;
         margin-block: 1.5rem;
-        padding: 1rem;
+        padding: 1.25rem 1rem;
+        font-size: 1.2rem;
+        line-height: 1.7;
         overflow-wrap: anywhere;
     }
 
     #status-msg {
         max-width: 100%;
+        font-size: 1rem;
+        line-height: 1.6;
         text-align: center;
         overflow-wrap: anywhere;
     }
 
     .archive {
-        margin: 2.5rem 1rem 0;
+        width: calc(100% - 2rem);
+        max-width: 560px;
+        margin: 2.5rem auto 0;
         place-items: initial;
     }
 
     .archive h2 {
         padding-left: 0;
+        font-size: 1.5rem;
+        line-height: 1.5;
     }
 
     #archive-list {
@@ -182,11 +207,23 @@ footer {
 
     #archive-list > div {
         max-width: 100%;
+        padding: 1.25rem;
+        font-size: 1.1rem;
+        line-height: 1.7;
         overflow-wrap: anywhere;
+    }
+
+    #archive-list > div > div {
+        font-size: 0.95rem;
     }
 
     footer {
         margin-top: 3rem;
+        padding-block: 0.5rem;
     }
-}
+
+    footer h2 {
+        padding-left: 0;
+        text-align: center;
+    }
 }
