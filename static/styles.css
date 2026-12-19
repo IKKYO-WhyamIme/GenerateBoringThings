@@ -118,19 +118,75 @@ footer {
 
 }
 
+
 @media(max-width: 768px) {
-
+    /* Gemini made here */
     h2 {
-
-
-
+        font-size: 1.25rem;
+        padding-left: 1rem;
     }
 
     h1, h3 {
+        padding: 1rem;
+        overflow-wrap: anywhere;
+    }
 
-        font-size: 10rem;
+    h1 {
+        font-size: clamp(1.7rem, 7vw, 2.4rem) !important;
+        line-height: 1.4;
+    }
 
+    h3 {
+        font-size: 1rem;
+        line-height: 1.6;
+    }
+
+    .display {
+        box-sizing: border-box;
+        width: calc(100% - 2rem);
+        max-width: 560px;
+        padding: 1rem;
+    }
+
+    button {
+        max-width: 100%;
+    }
+
+    #displayBoringThings {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 400px;
+        margin-block: 1.5rem;
+        padding: 1rem;
+        overflow-wrap: anywhere;
+    }
+
+    #status-msg {
+        max-width: 100%;
+        text-align: center;
+        overflow-wrap: anywhere;
+    }
+
+    .archive {
+        margin: 2.5rem 1rem 0;
+        place-items: initial;
+    }
+
+    .archive h2 {
+        padding-left: 0;
+    }
+
+    #archive-list {
+        width: 100%;
+    }
+
+    #archive-list > div {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    footer {
+        margin-top: 3rem;
+    }
 }
-
-
 }
