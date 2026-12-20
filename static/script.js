@@ -139,8 +139,10 @@
                     if (response.ok) {
                         const data = await response.json();
                         console.log("Workerからの返却データ:", data);
-
-                        const text = data.output?.text 
+                        
+                        const modelOutput = data.outputs?.find(o => o.type === "model_output") || data.outputs?.[0];
+                        const text = modelOutput?.content?.[0]?.text
+                            || data.output?.text 
                             || data.outputs?.[0]?.text 
                             || data.response?.text
                             || data.candidates?.[0]?.content?.parts?.[0]?.text
