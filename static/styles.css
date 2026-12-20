@@ -135,6 +135,48 @@ footer {
 
 }
 
+.aBoringCard {
+
+    padding: 30px;
+    margin-block: 30px;
+    border-radius: 20px;
+    background: linear-gradient(285deg, rgba(249, 255, 252, 0.15), rgba(249, 255, 252, 0.1));
+    box-shadow: 3px 3px 5px 4px rgba(5, 5, 5, 0.2);
+    box-shadow: inset -1px -1px 6px 1px rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(4px) saturate(200%);
+    -webkit-backdrop-filter: blur(4px) saturate(200%);
+
+}
+
+.aBoringThing {
+
+    color: rgba(254, 251, 225, 0.9);
+    font-size: 20px;
+    font-family: "Klee One", cursive;
+    font-weight: 400;
+    font-style: normal;
+
+}
+
+.time {
+
+    padding: 10px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.4);
+    box-shadow: 3px 3px 5px 4px rgba(5, 5, 5, 0.2);
+
+}
+
+.date {
+
+    font-family: "Cascadia Code", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 356;
+    font-style: normal;
+    color: aquamarine;
+
+}
+
 @media(max-width: 768px) {
     /* Gemini made here */
     body {
