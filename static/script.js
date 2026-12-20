@@ -157,8 +157,7 @@
             }
 
             console.info("APIが利用できないため、内蔵リストから生成します。", lastErrorDetail);
-            const randomIndex = Math.floor(Math.random() * FALLBACK_SHOMONAI_LIST.length);
-            return FALLBACK_SHOMONAI_LIST[randomIndex];
+
         }
 
 
