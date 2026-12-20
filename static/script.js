@@ -102,10 +102,10 @@
             "シャンプーのボトルが残り少なくなると、お湯を入れて延命処置を施す謎の責任感が湧く。",
             "歩いているとき、タイルの継ぎ目を踏まないように歩いたところで誰にも褒められない。"
         ];
-        
+
         async function generateShomonaiKoto() {
-            // ① ここを変更（interactions のURLにする）
-            const url = `https://generativelanguage.googleapis.com/v1beta/interactions`;
+            // ★ ここにステップ5でコピーしたCloudflare WorkersのURLを貼り付けます
+            const url = "https://generate-shomonai-things.ikkyo-3014.workers.dev/";
             
             const prompt = `
 あなたは「人生の役に全く立たない、最高にしょうもない事」を考える天才です。
@@ -123,27 +123,22 @@
 ・右足の靴下だけ、いつも少しだけ左足より早く寿命を迎える。
 `;
 
-            // リトライ処理付きFetch
             let delay = 1000;
             let lastErrorDetail = "";
             for (let i = 0; i < 3; i++) {
-                // ② この try { ... } の中身を丸ごと置き換え
                 try {
+                    // Cloudflare Workersへシンプルに prompt だけを送る（APIキーは不要！）
                     const response = await fetch(url, {
                         method: "POST",
                         headers: {
-                            "Content-Type": "application/json",
-                            "x-goog-api-key": GEMINI_API_KEY
+                            "Content-Type": "application/json"
                         },
-                        body: JSON.stringify({
-                            model: "gemini-4-hydrogen",
-                            input: prompt
-                        })
+                        body: JSON.stringify({ prompt: prompt })
                     });
 
                     if (response.ok) {
                         const data = await response.json();
-                        console.log("APIからの実際の返却データ:", data); // ← ①中身を確認する用
+                        console.log("Workerからの返却データ:", data);
 
                         const text = data.output?.text 
                             || data.outputs?.[0]?.text 
@@ -154,12 +149,12 @@
                             return text.trim();
                         }
                         lastErrorDetail = "レスポンスにテキストが含まれていませんでした: " + JSON.stringify(data);
-                        break; // ← テキストが取れなかったらリトライせずループを抜けてフォールバックへ
+                        break;
                     } else {
                         const errText = await response.text();
                         lastErrorDetail = `HTTP ${response.status}: ${errText}`;
                         console.warn(`API呼び出し失敗 (試行 ${i + 1}/3):`, lastErrorDetail);
-                        if (response.status === 403 || response.status === 401) {
+                        if (response.status === 401 || response.status === 403) {
                             break;
                         }
                     }
