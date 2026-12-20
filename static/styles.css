@@ -87,6 +87,23 @@ button:active {
 
 }
 
+#shareOnX {
+    width: min(220px, 100%);
+    margin-top: 0;
+    background: #000;
+    color: #fff;
+    text-shadow: none;
+}
+
+#shareOnX:hover:not(:disabled) {
+    background: #333;
+}
+
+#shareOnX:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
 #displayBoringThings {
 
     width: 400px;
@@ -123,18 +140,6 @@ button:active {
 
 }
 
-.title {
-
-    text-align: center;
-    padding: 2.0vh;
-    font-family: "Noto Sans JP", sans-serif;
-    font-optical-sizing: auto;
-    font-weight: 300;
-    font-style: normal;    
-    color: #777;
-
-}
-
 footer {
 
     text-align: center;
@@ -144,6 +149,18 @@ footer {
     box-shadow: 3px 3px 5px 4px rgba(5, 5, 5, 0.2);
     backdrop-filter: blur(4px) saturate(200%);
     -webkit-backdrop-filter: blur(4px) saturate(200%);
+
+}
+
+.title {
+
+    text-align: center;
+    padding: 2.0vh;
+    font-family: "Noto Sans JP", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 300;
+    font-style: normal;    
+    color: #777;
 
 }
 
