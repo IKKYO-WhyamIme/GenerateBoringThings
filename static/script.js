@@ -91,6 +91,18 @@
         // ==========================================
         // 3. Gemini API で「しょうもない事」を生成する関数
         // ==========================================
+
+        // APIが利用できない時などに使うフォールバック（内蔵リスト）
+        const FALLBACK_SHOMONAI_LIST = [
+            "消しゴムの角が丸くなると、急に他人行儀になる気がする。",
+            "冷蔵庫のドアを閉める直前、中の電気が消える瞬間を見届けようとして結局見られない。",
+            "右足の靴下だけ、いつも少しだけ左足より早く寿命を迎える。",
+            "エレベーターの「閉」ボタンを連打するけど、実際は1回押すのと0.1秒も変わらないらしい。",
+            "スマホの充電器を挿すとき、なぜか3回に2回は裏表を間違える（Type-Cでも一瞬迷う）。",
+            "シャンプーのボトルが残り少なくなると、お湯を入れて延命処置を施す謎の責任感が湧く。",
+            "歩いているとき、タイルの継ぎ目を踏まないように歩いたところで誰にも褒められない。"
+        ];
+        
         async function generateShomonaiKoto() {
             // ① ここを変更（interactions のURLにする）
             const url = `https://generativelanguage.googleapis.com/v1beta/interactions`;
@@ -131,6 +143,8 @@
 
                     if (response.ok) {
                         const data = await response.json();
+                        console.log("APIからの実際の返却データ:", data); // ← ①中身を確認する用
+
                         const text = data.output?.text 
                             || data.outputs?.[0]?.text 
                             || data.response?.text
@@ -140,6 +154,7 @@
                             return text.trim();
                         }
                         lastErrorDetail = "レスポンスにテキストが含まれていませんでした: " + JSON.stringify(data);
+                        break; // ← テキストが取れなかったらリトライせずループを抜けてフォールバックへ
                     } else {
                         const errText = await response.text();
                         lastErrorDetail = `HTTP ${response.status}: ${errText}`;
@@ -157,7 +172,8 @@
             }
 
             console.info("APIが利用できないため、内蔵リストから生成します。", lastErrorDetail);
-
+            const randomIndex = Math.floor(Math.random() * FALLBACK_SHOMONAI_LIST.length);
+            return FALLBACK_SHOMONAI_LIST[randomIndex];
         }
 
 
