@@ -41,7 +41,7 @@
 
         // Firebaseを遅延読込し、失敗しても生成ボタンの動作を維持する
         async function initFirebase() {
-            showStatus("Firebase SDKを読み込んでいます...");
+            showStatus("Firebase SDKを読み込んでいます...🥰");
             try {
                 const [appModule, authModule, firestoreModule] = await Promise.all([
                     import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
@@ -57,11 +57,11 @@
                 archivesRef = firestoreModule.collection(db, "artifacts", appId, "public", "data", "shomonai_archives");
                 firebaseAuthApi = authModule;
                 firebaseFirestoreApi = firestoreModule;
-                showStatus("Firebaseの初期化が完了しました。");
+                showStatus("Firebaseの初期化が完了しました。😢");
                 await initAuth();
             } catch (error) {
                 console.error("Firebase初期化エラー:", error);
-                showStatus(`Firebase SDKの読込または初期化に失敗しました: ${error.message}`);
+                showStatus(`Firebase SDKの読込または初期化に失敗しました🤣: ${error.message}`);
             }
         }
 
@@ -83,8 +83,8 @@
                 }
                 startListeningArchives();
             } catch (err) {
-                console.error("認証エラー:", err);
-                showStatus(`Firebase認証に失敗しました。生成は続けられますが、保存できない場合があります: ${err.message}`);
+                console.error("🤬認証エラー:", err);
+                showStatus(`🤬Firebase認証に失敗しました。生成は続けられますが、保存できない場合があります: ${err.message}`);
             }
         }
 
@@ -180,7 +180,7 @@
         generateBtn.addEventListener("click", async () => {
             generateBtn.disabled = true;
             statusMsg.replaceChildren();
-            showStatus("ボタン押下を検知しました。生成処理を開始します。");
+            showStatus("🤬生成処理を開始します。");
             latestText.classList.add("opacity-50");
 
             try {
@@ -190,7 +190,7 @@
                 const resultElement = document.createElement("p");
                 resultElement.textContent = generatedText;
                 latestText.replaceChildren(resultElement);
-                showStatus("Geminiの生成結果を画面に表示しました。");
+                showStatus("🥰結果を表示しました");
 
                 if (currentUser && archivesRef) {
                     showStatus("Firebaseアーカイブへ保存中...");
@@ -200,17 +200,17 @@
                             createdAt: firebaseFirestoreApi.serverTimestamp(),
                             clientTimestamp: Date.now()
                         });
-                        showStatus("アーカイブへの保存が完了しました。");
+                        showStatus("😢アーカイブへの保存が完了しました。");
                     } catch (saveError) {
                         console.error("アーカイブ保存エラー:", saveError);
-                        showStatus(`生成結果は表示済みですが、保存に失敗しました: ${saveError.message}`);
+                        showStatus(`😢生成結果は表示済みですが、保存に失敗しました: ${saveError.message}`);
                     }
                 } else {
-                    showStatus("Firebase未接続のため、生成結果は保存されません。");
+                    showStatus("🤣Firebase未接続のため、生成結果は保存されません。");
                 }
             } catch (error) {
                 console.error(error);
-                showStatus(`生成に失敗しました: ${error.message}`);
+                showStatus(`🤣生成に失敗しました: ${error.message}`);
             } finally {
                 generateBtn.disabled = false;
                 latestText.classList.remove("opacity-50");
