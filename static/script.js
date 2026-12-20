@@ -104,7 +104,7 @@
         ];
 
         async function generateShomonaiKoto() {
-            // ★ ここにステップ5でコピーしたCloudflare WorkersのURLを貼り付けます
+            // Clour
             const url = "https://generate-shomonai-things.ikkyo-3014.workers.dev/";
             
             const prompt = `
@@ -248,16 +248,16 @@
                     const timestamp = data.createdAt ? data.createdAt.toDate() : (data.clientTimestamp ? new Date(data.clientTimestamp) : null);
                     
                     if (timestamp) {
-                        dateStr = `${timestamp.getFullYear()}年${timestamp.getMonth() + 1}月${timestamp.getDate()}日 ${String(timestamp.getHours()).padStart(2, '0')}:${String(timestamp.getMinutes()).padStart(2, '0')} に生まれた記憶`;
+                        dateStr = `${timestamp.getFullYear()}年${timestamp.getMonth() + 1}月${timestamp.getDate()}日 ${String(timestamp.getHours()).padStart(2, '0')}:${String(timestamp.getMinutes()).padStart(2, '0')} 作成`;
                     }
 
                     const card = document.createElement("div");
-                    card.className = "paper-card rounded p-4 transition hover:bg-amber-50/50";
+                    card.className = "aBoringCard";
                     card.innerHTML = `
-                        <p class="text-stone-800 text-base mb-2 leading-relaxed">${escapeHTML(data.content)}</p>
-                        <div class="text-right">
-                            <span class="text-xs text-stone-400">🕰️ ${dateStr}</span>
+                        <div class="time">
+                            <span class="date">DATE:  ${dateStr}</span>
                         </div>
+                        <p class="aBoringThing">${escapeHTML(data.content)}</p>
                     `;
                     archiveList.appendChild(card);
                 });
