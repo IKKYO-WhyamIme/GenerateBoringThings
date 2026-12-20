@@ -1,7 +1,7 @@
         // ==========================================
         // 1. 自動設定エリア
         // ==========================================
-        const GEMINI_API_KEY = "AIzaSyAr-NRuhFMTKCugM6m6yvewOzWXK3yLHyI";
+        const GEMINI_API_KEY = "AQ.Ab8RN6LOXHZQSgABZl2R168xzMnhNUFqKlWNsEU-7_QmNdFuQQ";
         
         const defaultFirebaseConfig = {
 
