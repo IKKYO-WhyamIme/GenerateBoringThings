@@ -6,16 +6,18 @@
         // 1. 自動設定エリア（プレビュー環境でそのまま動作します）
         // ※ご自身のGitHub Pagesに公開する際は、ここをご自身のキーに書き換えてください
         // ==========================================
-        const GEMINI_API_KEY = ""; // プレビュー環境では空文字のままで自動接続されます
+        const GEMINI_API_KEY = "AIzaSyAr-NRuhFMTKCugM6m6yvewOzWXK3yLHyI"; // プレビュー環境では空文字のままで自動接続されます
         
         const defaultFirebaseConfig = {
-            apiKey: "YOUR_FIREBASE_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.appspot.com",
-            messagingSenderId: "YOUR_SENDER_ID",
-            appId: "YOUR_APP_ID"
+
+            apiKey: "AIzaSyClwpUWPShe6kKwH748QkYKOimLHiZwwow",
+            authDomain: "shomonaithings.firebaseapp.com",
+            projectId: "shomonaithings",
+            storageBucket: "shomonaithings.firebasestorage.app",
+            messagingSenderId: "848721237054",
+            appId: "1:848721237054:web:66be2aac1ab3429306ad6f"
         };
+
 
         // 環境変数があれば自動読み込み、なければ上記の設定を使用
         const firebaseConfig = typeof __firebase_config !== 'undefined' 
