@@ -1,7 +1,3 @@
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
         // ==========================================
         // 1. 自動設定エリア（プレビュー環境でそのまま動作します）
         // ※ご自身のGitHub Pagesに公開する際は、ここをご自身のキーに書き換えてください
@@ -20,20 +16,10 @@
 
 
         // 環境変数があれば自動読み込み、なければ上記の設定を使用
-        const firebaseConfig = typeof __firebase_config !== 'undefined' 
-            ? JSON.parse(__firebase_config) 
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? __firebase_config
             : defaultFirebaseConfig;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'shomonai-app';
-
-        // ==========================================
-        // 2. Firebase 初期化 ＆ 認証
-        // ==========================================
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        
-        // データを保存するコレクションのパス
-        const archivesRef = collection(db, 'artifacts', appId, 'public', 'data', 'shomonai_archives');
 
         // DOM要素
         const generateBtn = document.getElementById("generateBoringThings");
@@ -41,35 +27,72 @@
         const statusMsg = document.getElementById("status-msg");
         const archiveList = document.getElementById("archive-list");
 
+        let firebaseAuthApi = null;
+        let firebaseFirestoreApi = null;
+        let auth = null;
+        let archivesRef = null;
         let currentUser = null;
+
+        function showStatus(message) {
+            const entry = document.createElement("p");
+            entry.className = "status-entry";
+            entry.textContent = message;
+            statusMsg.appendChild(entry);
+        }
+
+        // Firebaseを遅延読込し、失敗しても生成ボタンの動作を維持する
+        async function initFirebase() {
+            showStatus("Firebase SDKを読み込んでいます...");
+            try {
+                const [appModule, authModule, firestoreModule] = await Promise.all([
+                    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+                    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+                    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+                ]);
+                const config = typeof firebaseConfig === "string"
+                    ? JSON.parse(firebaseConfig)
+                    : firebaseConfig;
+                const app = appModule.initializeApp(config);
+                auth = authModule.getAuth(app);
+                const db = firestoreModule.getFirestore(app);
+                archivesRef = firestoreModule.collection(db, "artifacts", appId, "public", "data", "shomonai_archives");
+                firebaseAuthApi = authModule;
+                firebaseFirestoreApi = firestoreModule;
+                showStatus("Firebaseの初期化が完了しました。");
+                await initAuth();
+            } catch (error) {
+                console.error("Firebase初期化エラー:", error);
+                showStatus(`Firebase SDKの読込または初期化に失敗しました: ${error.message}`);
+            }
+        }
 
         // 起動時に匿名認証を実行してデータベースへのアクセス権を取得
         async function initAuth() {
             try {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     try {
-                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        const cred = await firebaseAuthApi.signInWithCustomToken(auth, __initial_auth_token);
                         currentUser = cred.user;
                     } catch (tokenErr) {
                         console.warn("カスタムトークン認証に失敗したため、匿名認証へ切り替えます:", tokenErr);
-                        const cred = await signInAnonymously(auth);
+                        const cred = await firebaseAuthApi.signInAnonymously(auth);
                         currentUser = cred.user;
                     }
                 } else {
-                    const cred = await signInAnonymously(auth);
+                    const cred = await firebaseAuthApi.signInAnonymously(auth);
                     currentUser = cred.user;
                 }
                 startListeningArchives();
             } catch (err) {
                 console.error("認証エラー:", err);
-                statusMsg.textContent = "データベースへの接続準備に失敗しました。";
+                showStatus(`Firebase認証に失敗しました。生成は続けられますが、保存できない場合があります: ${err.message}`);
             }
         }
 
         // ==========================================
         // 3. Gemini API で「しょうもない事」を生成する関数
         // ==========================================
-        async function generateShomonaiKoto() {
+        async function generateShomonaiKoto(onStatus) {
             if (!GEMINI_API_KEY) {
                 throw new Error("Gemini APIキーが設定されていません。");
             }
@@ -96,6 +119,7 @@
             let delay = 1000;
             let lastErrorDetail = "Geminiから有効なテキストが返されませんでした。";
             for (let i = 0; i < 3; i++) {
+                onStatus(`Gemini APIへリクエスト中 (${i + 1}/3)...`);
                 try {
                     const response = await fetch(url, {
                         method: "POST",
@@ -109,6 +133,7 @@
                     });
 
                     if (response.ok) {
+                        onStatus("Geminiから応答を受信しました。内容を確認しています...");
                         const data = await response.json();
                         const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
                         if (text) {
@@ -121,6 +146,7 @@
                         const errText = await response.text();
                         lastErrorDetail = `Gemini APIエラー (HTTP ${response.status}): ${errText}`;
                         console.warn(`API呼び出し失敗 (試行 ${i + 1}/3):`, lastErrorDetail);
+                        onStatus(`Gemini APIからエラー応答を受信しました (HTTP ${response.status})。`);
                         if (response.status === 400 || response.status === 403 || response.status === 404) {
                             break;
                         }
@@ -128,6 +154,7 @@
                 } catch (fetchErr) {
                     lastErrorDetail = fetchErr.message;
                     console.warn(`ネットワークエラー (試行 ${i + 1}/3):`, fetchErr);
+                    onStatus(`通信に失敗しました: ${fetchErr.message}`);
                 }
                 if (i < 2) {
                     await new Promise(res => setTimeout(res, delay));
@@ -143,38 +170,41 @@
         // ==========================================
         generateBtn.addEventListener("click", async () => {
             generateBtn.disabled = true;
-            statusMsg.textContent = "AIがしょうもない事をひねり出しています...";
+            statusMsg.replaceChildren();
+            showStatus("ボタン押下を検知しました。生成処理を開始します。");
             latestText.classList.add("opacity-50");
 
             try {
+                await new Promise(resolve => requestAnimationFrame(resolve));
                 // Geminiで生成し、専用の表示要素へ安全に追加
-                const generatedText = await generateShomonaiKoto();
+                const generatedText = await generateShomonaiKoto(showStatus);
                 const resultElement = document.createElement("p");
                 resultElement.textContent = generatedText;
                 latestText.replaceChildren(resultElement);
+                showStatus("Geminiの生成結果を画面に表示しました。");
 
                 if (currentUser && archivesRef) {
+                    showStatus("Firebaseアーカイブへ保存中...");
                     try {
-                        await addDoc(archivesRef, {
+                        await firebaseFirestoreApi.addDoc(archivesRef, {
                             content: generatedText,
-                            createdAt: serverTimestamp(),
+                            createdAt: firebaseFirestoreApi.serverTimestamp(),
                             clientTimestamp: Date.now()
                         });
-                        statusMsg.textContent = "生成してアーカイブに刻みました！";
+                        showStatus("アーカイブへの保存が完了しました。");
                     } catch (saveError) {
                         console.error("アーカイブ保存エラー:", saveError);
-                        statusMsg.textContent = "生成しましたが、アーカイブへの保存に失敗しました。";
+                        showStatus(`生成結果は表示済みですが、保存に失敗しました: ${saveError.message}`);
                     }
                 } else {
-                    statusMsg.textContent = "生成しました。Firebaseに接続できていないため保存はされません。";
+                    showStatus("Firebase未接続のため、生成結果は保存されません。");
                 }
             } catch (error) {
                 console.error(error);
-                statusMsg.textContent = `生成に失敗しました: ${error.message}`;
+                showStatus(`生成に失敗しました: ${error.message}`);
             } finally {
                 generateBtn.disabled = false;
                 latestText.classList.remove("opacity-50");
-                setTimeout(() => { statusMsg.textContent = ""; }, 4000);
             }
         });
 
@@ -182,9 +212,9 @@
         // 5. アーカイブのリアルタイム取得・表示（懐かしむ機能）
         // ==========================================
         function startListeningArchives() {
-            if (!currentUser) return;
+            if (!currentUser || !firebaseFirestoreApi || !archivesRef) return;
 
-            onSnapshot(archivesRef, (snapshot) => {
+            firebaseFirestoreApi.onSnapshot(archivesRef, (snapshot) => {
                 archiveList.innerHTML = "";
                 if (snapshot.empty) {
                     archiveList.innerHTML = `<p class="text-center text-stone-500 py-8">まだしょうもない事が生み出されていません。最初の1件を作ってみましょう！</p>`;
@@ -224,12 +254,12 @@
                 });
             }, (error) => {
                 console.error("データ取得エラー:", error);
-                statusMsg.textContent = "記録の読み込みに失敗しました。";
+                showStatus(`アーカイブの読み込みに失敗しました: ${error.message}`);
             });
         }
 
         // アプリ起動
-        initAuth();
+        initFirebase();
 
         // XSS対策用のエスケープ関数
         function escapeHTML(str) {
