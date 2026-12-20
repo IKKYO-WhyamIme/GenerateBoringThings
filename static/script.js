@@ -69,18 +69,11 @@
         // ==========================================
         // 3. Gemini API で「しょうもない事」を生成する関数
         // ==========================================
-        // プレビュー環境でAPIキー制限等により403エラーが出た場合のフォールバック用ネタ
-        const FALLBACK_SHOMONAI_LIST = [
-            "消しゴムの角が丸くなると、急に他人行儀になる気がする。",
-            "冷蔵庫のドアを閉める直前、中の電気が消える瞬間を見届けようとして結局見られない。",
-            "右足の靴下だけ、いつも少しだけ左足より早く寿命を迎える。",
-            "エレベーターの「閉」ボタンを連打するけど、実際は1回押すのと0.1秒も変わらないらしい。",
-            "スマホの充電器を挿すとき、なぜか3回に2回は裏表を間違える（Type-Cでも一瞬迷う）。",
-            "シャンプーのボトルが残り少なくなると、お湯を入れて延命処置を施す謎の責任感が湧く。",
-            "歩いているとき、タイルの継ぎ目を踏まないように歩いたところで誰にも褒められない。"
-        ];
-
         async function generateShomonaiKoto() {
+            if (!GEMINI_API_KEY) {
+                throw new Error("Gemini APIキーが設定されていません。");
+            }
+
             const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
             
             const prompt = `
@@ -101,7 +94,7 @@
 
             // リトライ処理付きFetch
             let delay = 1000;
-            let lastErrorDetail = "";
+            let lastErrorDetail = "Geminiから有効なテキストが返されませんでした。";
             for (let i = 0; i < 3; i++) {
                 try {
                     const response = await fetch(url, {
@@ -121,13 +114,14 @@
                         if (text) {
                             return text.trim();
                         }
-                        lastErrorDetail = "レスポンスにテキストが含まれていませんでした。";
+                        lastErrorDetail = data.promptFeedback?.blockReason
+                            ? `Geminiがリクエストを拒否しました (${data.promptFeedback.blockReason})。`
+                            : "Geminiのレスポンスに生成テキストが含まれていませんでした。";
                     } else {
                         const errText = await response.text();
-                        lastErrorDetail = `HTTP ${response.status}: ${errText}`;
+                        lastErrorDetail = `Gemini APIエラー (HTTP ${response.status}): ${errText}`;
                         console.warn(`API呼び出し失敗 (試行 ${i + 1}/3):`, lastErrorDetail);
-                        // 403(権限エラー)の場合はリトライしても解決しないため早期に抜ける
-                        if (response.status === 403) {
+                        if (response.status === 400 || response.status === 403 || response.status === 404) {
                             break;
                         }
                     }
@@ -135,48 +129,48 @@
                     lastErrorDetail = fetchErr.message;
                     console.warn(`ネットワークエラー (試行 ${i + 1}/3):`, fetchErr);
                 }
-                await new Promise(res => setTimeout(res, delay));
-                delay *= 2;
+                if (i < 2) {
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
             }
 
-            // APIが利用できない環境（403など）の場合はフォールバックを返す
-            console.info("APIが利用できないため、内蔵リストから生成します。", lastErrorDetail);
-            const randomIndex = Math.floor(Math.random() * FALLBACK_SHOMONAI_LIST.length);
-            return FALLBACK_SHOMONAI_LIST[randomIndex];
+            throw new Error(lastErrorDetail);
         }
 
         // ==========================================
         // 4. ボタンクリック時の処理（生成 ＆ Firestoreへ保存）
         // ==========================================
         generateBtn.addEventListener("click", async () => {
-            if (!currentUser) {
-                statusMsg.textContent = "接続準備中です。少し待ってからもう一度押してください。";
-                return;
-            }
-
             generateBtn.disabled = true;
             statusMsg.textContent = "AIがしょうもない事をひねり出しています...";
             latestText.classList.add("opacity-50");
 
             try {
-                // 1. Geminiで生成
+                // Geminiで生成し、専用の表示要素へ安全に追加
                 const generatedText = await generateShomonaiKoto();
-                
-                // 2. 画面に表示
-                latestText.textContent = generatedText;
-                statusMsg.textContent = "アーカイブに保存中...";
+                const resultElement = document.createElement("p");
+                resultElement.textContent = generatedText;
+                latestText.replaceChildren(resultElement);
 
-                // 3. Firestoreに保存（クライアント時刻も念のため保持）
-                await addDoc(archivesRef, {
-                    content: generatedText,
-                    createdAt: serverTimestamp(),
-                    clientTimestamp: Date.now()
-                });
-
-                statusMsg.textContent = "生成してアーカイブに刻みました！";
+                if (currentUser && archivesRef) {
+                    try {
+                        await addDoc(archivesRef, {
+                            content: generatedText,
+                            createdAt: serverTimestamp(),
+                            clientTimestamp: Date.now()
+                        });
+                        statusMsg.textContent = "生成してアーカイブに刻みました！";
+                    } catch (saveError) {
+                        console.error("アーカイブ保存エラー:", saveError);
+                        statusMsg.textContent = "生成しましたが、アーカイブへの保存に失敗しました。";
+                    }
+                } else {
+                    statusMsg.textContent = "生成しました。Firebaseに接続できていないため保存はされません。";
+                }
             } catch (error) {
                 console.error(error);
-                statusMsg.textContent = "エラーが発生しました。時間をおいて試してください。";
+                statusMsg.textContent = `生成に失敗しました: ${error.message}`;
             } finally {
                 generateBtn.disabled = false;
                 latestText.classList.remove("opacity-50");
