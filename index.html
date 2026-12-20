@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+
+<html lang="ja" style="height: 100%;">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>しょうもないことを生成するサイト</title>
+        <link rel="stylesheet" href="https://ikkyo-whyamime.github.io/GenerateBoringThings/styles.css">
+        <link rel="stylesheet" href="styles.css">
+        <script defer src="script.js"></script>
+        <script defer src="https://ikkyo-whyamime.github.io/GenerateBoringThings/script.js"></script>
+        <!-- Google Fonts -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:ital,wght@0,200..700;1,200..700&family=LINE+Seed+JP&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:ital,wght@0,200..700;1,200..700&family=LINE+Seed+JP&family=Mochiy+Pop+One&family=Noto+Sans+JP:wght@100..900&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Cascadia+Code:ital,wght@0,200..700;1,200..700&family=Klee+One&family=LINE+Seed+JP&family=Mochiy+Pop+One&family=Noto+Sans+JP:wght@100..900&display=swap" rel="stylesheet">
+
+    </head>
+
+    <body>
+
+        <header>
+            <h2>軽音部 公式サイト</h2>
+        </header>
+
+        <h1 style="font-size: 3.0rem; color: #ababab"><b style="color: #98bbff">しょうもないこと</b>を生成するサイト</h1>
+        <h3 style="color: #ababab;">下のボタンをクリックすると、Geminiがしょうもないことを生成してくれます。</h3>
+
+        <div class="display">
+        <button id="generateBoringThings">生成する</button>
+
+        <div id="displayBoringThings">
+            <p style="color: #777">ここに表示されるよ♡</p>
+        </div>
+        <div id="status-msg" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
+        </div>
+
+        <div class="archive">
+        <h2>過去に生成したしょうもないこと</h2>
+
+        <div class="line"></div>
+        <div id="archive-list">
+            <!-- added caard here received from Firebase -->
+        </div>
+
+
+        </div>
+
+        <footer>
+            <h2>...</h2>
+        </footer>
+    </body>
+</html>
