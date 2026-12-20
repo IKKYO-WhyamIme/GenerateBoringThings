@@ -25,12 +25,14 @@
         const latestText = document.getElementById("displayBoringThings");
         const statusMsg = document.getElementById("status-msg");
         const archiveList = document.getElementById("archive-list");
+        const shareBtn = document.getElementById("shareOnX");
 
         let firebaseAuthApi = null;
         let firebaseFirestoreApi = null;
         let auth = null;
         let archivesRef = null;
         let currentUser = null;
+        let latestGeneratedText = "";
 
         function showStatus(message) {
             const entry = document.createElement("p");
@@ -179,6 +181,8 @@
         // ==========================================
         generateBtn.addEventListener("click", async () => {
             generateBtn.disabled = true;
+            shareBtn.disabled = true;
+            latestGeneratedText = "";
             statusMsg.replaceChildren();
             showStatus("🤬生成処理を開始します。");
             latestText.classList.add("opacity-50");
@@ -190,6 +194,8 @@
                 const resultElement = document.createElement("p");
                 resultElement.textContent = generatedText;
                 latestText.replaceChildren(resultElement);
+                latestGeneratedText = generatedText;
+                shareBtn.disabled = false;
                 showStatus("🥰結果を表示しました");
 
                 if (currentUser && archivesRef) {
@@ -215,6 +221,23 @@
                 generateBtn.disabled = false;
                 latestText.classList.remove("opacity-50");
             }
+        });
+
+        shareBtn.addEventListener("click", () => {
+            if (!latestGeneratedText) return;
+
+            const intentUrl = new URL("https://twitter.com/intent/tweet");
+            intentUrl.searchParams.set("text", latestGeneratedText);
+
+            if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+                const pageUrl = new URL(window.location.href);
+                pageUrl.search = "";
+                pageUrl.hash = "";
+                intentUrl.searchParams.set("url", pageUrl.href);
+            }
+
+            window.open(intentUrl.toString(), "_blank", "noopener,noreferrer");
+            showStatus("Xの投稿画面を開きました。内容を確認して投稿してください。");
         });
 
         // ==========================================
