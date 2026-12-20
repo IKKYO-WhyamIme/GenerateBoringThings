@@ -123,6 +123,18 @@ button:active {
 
 }
 
+.title {
+
+    text-align: center;
+    padding: 2.0vh;
+    font-family: "Noto Sans JP", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 300;
+    font-style: normal;    
+    color: #777;
+
+}
+
 footer {
 
     text-align: center;
