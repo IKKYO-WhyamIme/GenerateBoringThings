@@ -91,12 +91,9 @@
         // ==========================================
         // 3. Gemini API で「しょうもない事」を生成する関数
         // ==========================================
-        async function generateShomonaiKoto(onStatus) {
-            if (!GEMINI_API_KEY) {
-                throw new Error("Gemini APIキーが設定されていません。");
-            }
-
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`;
+        async function generateShomonaiKoto() {
+            // ① ここを変更（interactions のURLにする）
+            const url = `https://generativelanguage.googleapis.com/v1beta/interactions`;
             
             const prompt = `
 あなたは「人生の役に全く立たない、最高にしょうもない事」を考える天才です。
@@ -116,9 +113,9 @@
 
             // リトライ処理付きFetch
             let delay = 1000;
-            let lastErrorDetail = "Geminiから有効なテキストが返されませんでした。";
+            let lastErrorDetail = "";
             for (let i = 0; i < 3; i++) {
-                onStatus(`Gemini APIへリクエスト中 (${i + 1}/3)...`);
+                // ② この try { ... } の中身を丸ごと置き換え
                 try {
                     const response = await fetch(url, {
                         method: "POST",
@@ -127,45 +124,43 @@
                             "x-goog-api-key": GEMINI_API_KEY
                         },
                         body: JSON.stringify({
-                            contents: [{ parts: [{ text: prompt }] }],
-                            generationConfig: {
-                                temperature: 1.2, // 創造性（ランダム性）を高める
-                            }
+                            model: "gemini-4-hydrogen",
+                            input: prompt
                         })
                     });
 
                     if (response.ok) {
-                        onStatus("Geminiから応答を受信しました。内容を確認しています...");
                         const data = await response.json();
-                        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                        const text = data.output?.text 
+                            || data.outputs?.[0]?.text 
+                            || data.response?.text
+                            || data.candidates?.[0]?.content?.parts?.[0]?.text
+                            || data.text;
                         if (text) {
                             return text.trim();
                         }
-                        lastErrorDetail = data.promptFeedback?.blockReason
-                            ? `Geminiがリクエストを拒否しました (${data.promptFeedback.blockReason})。`
-                            : "Geminiのレスポンスに生成テキストが含まれていませんでした。";
+                        lastErrorDetail = "レスポンスにテキストが含まれていませんでした: " + JSON.stringify(data);
                     } else {
                         const errText = await response.text();
-                        lastErrorDetail = `Gemini APIエラー (HTTP ${response.status}): ${errText}`;
+                        lastErrorDetail = `HTTP ${response.status}: ${errText}`;
                         console.warn(`API呼び出し失敗 (試行 ${i + 1}/3):`, lastErrorDetail);
-                        onStatus(`Gemini APIからエラー応答を受信しました (HTTP ${response.status})。`);
-                        if (response.status === 400 || response.status === 403 || response.status === 404) {
+                        if (response.status === 403 || response.status === 401) {
                             break;
                         }
                     }
                 } catch (fetchErr) {
                     lastErrorDetail = fetchErr.message;
                     console.warn(`ネットワークエラー (試行 ${i + 1}/3):`, fetchErr);
-                    onStatus(`通信に失敗しました: ${fetchErr.message}`);
                 }
-                if (i < 2) {
-                    await new Promise(res => setTimeout(res, delay));
-                    delay *= 2;
-                }
+                await new Promise(res => setTimeout(res, delay));
+                delay *= 2;
             }
 
-            throw new Error(lastErrorDetail);
+            console.info("APIが利用できないため、内蔵リストから生成します。", lastErrorDetail);
+            const randomIndex = Math.floor(Math.random() * FALLBACK_SHOMONAI_LIST.length);
+            return FALLBACK_SHOMONAI_LIST[randomIndex];
         }
+
 
         // ==========================================
         // 4. ボタンクリック時の処理（生成 ＆ Firestoreへ保存）
