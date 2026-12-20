@@ -5,8 +5,11 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>しょうもないことを生成するサイト</title>
-        <link rel="stylesheet" href="https://ikkyo-whyamime.github.io/GenerateBoringThings/static/styles.css">
-        <script type="text/javascript" src="https://ikkyo-whyamime.github.io/GenerateBoringThings/static/script.js"></script>
+        <!-- <link rel="stylesheet" href="https://ikkyo-whyamime.github.io/GenerateBoringThings/static/styles.css"> -->
+        <link rel="stylesheet" href="./styles.css">
+
+        <!-- <script type="text/javascript" src="https://ikkyo-whyamime.github.io/GenerateBoringThings/static/script.js"></script> -->
+        <script defer src="./script.js"></script>
         <!-- Google Fonts -->
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,7 +33,7 @@
         <div id="displayBoringThings">
             <p>ここに表示されるよ♡</p>
         </div>
-        <p id="status-msg" aria-live="polite"></p>
+        <div id="status-msg" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false"></div>
         </div>
 
         <div class="archive">
